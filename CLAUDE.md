@@ -8,45 +8,77 @@ this before believing any sentence elsewhere in this file that says the live
 site runs on Vercel — several do, they describe how it used to be, and they
 are being corrected section by section rather than all at once.
 
-**What is live right now: the site selling on FLIPKART AND AMAZON.** Worker
-version `b04019c6-1417-4680-b308-b5dc9d6ca312`, deployed 27 November 2026
-from the `hero-neuron` branch (the version itself was created
-`2026-11-26T15:46Z`; `npx wrangler deployments list` is the authority on
-both). It carries:
+**What is live right now: the PHONE-FIRST hero, on Flipkart and Amazon.**
+Worker version `3e57b126-6d25-4049-81bf-af84f94affbb`, deployed 1 December
+2026 from the `hero-mobile-b` branch (the version itself was created
+`2026-12-01T11:09Z`; `npx wrangler deployments list` is the authority on
+both). It carries everything `b04019c6` did, plus two changes:
+
+- **THE PHONE HERO LEADS WITH THE PRODUCT.** Below 1024px the order is
+  eyebrow, wordmark, headline, the product card, the stats, then the two buy
+  buttons and the specs link. The card used to be the SECOND grid item, so
+  on one column the whole text block laid out above it: at 375x667 its top
+  edge was at y=651 on a 667px screen. It is at y=253 now, and the eyebrow,
+  wordmark, headline, card, stats and BOTH buy buttons are all above the
+  fold — with 36px to spare at 375x667 and 17px at 360x640, the shortest
+  screen this has to clear.
+- **THREE TICK LINES UNDER THE PRICE** on the buy card, at every width:
+  the warranty period, who delivers, and where support answers with the
+  care number as a `tel:` link. All three are read from
+  `lib/site-config.js` (`WARRANTY.label`, `sellersOr()`,
+  `primarySupportPhone()`, `COMPANY.city`), so switching `AMAZON.live` off
+  takes Amazon out of the delivery line with no edit on that component.
+
+Everything `b04019c6` carried is still live and unchanged:
 
 - **`AMAZON.live = true`, ASIN `B0HPL9PKP9`** — it replaces `B0HPG9T21G`,
   which was never public. A second buy button on every buy surface, and
   every "where to buy" sentence naming both sellers.
 - **A hero with both store buttons** — Flipkart primary, Amazon secondary,
   stacked full width on phones — and "See specs" below them as a text link.
-- **A masthead "Buy now" pill**, one size on every device, where a phone
-  previously had no buy affordance in the bar at all.
-- Everything `094f0de3` carried: the Google Ads conversion ID on the GA4
-  tag, and the customer care number +91 91509 94099.
+- **A masthead "Buy now" pill**, one size on every device.
+- Everything `094f0de3` carried before that: the Google Ads conversion ID on
+  the GA4 tag, and the customer care number +91 91509 94099.
 
-Verified against the live domain after the deploy, not just the preview: all
-18 sitemap routes 200, `npm run test:amazon -- --rendered
-https://www.bluneuron.com` passing 36 assertions including Part C over all
-19 routes, and `206 Partial Content` still answered for both hero video
-files.
+**THE LAPTOP AND DESKTOP HERO DID NOT CHANGE**, and that was measured rather
+than asserted before the deploy: at 1440x900 the eyebrow, wordmark,
+headline, both buttons, the specs link, the stats, the card and the lens all
+land on the same pixel they did under `b04019c6`. Every class the phone
+layout added is an `order` an `lg:` variant cancels, a margin whose `lg:`
+variant restates the shipped value, or a hook with no rule outside one
+`max-width: 1023px` block in app/globals.css.
 
-**THE ROLLBACK TARGET IS THE FLIPKART-ONLY SITE:**
+Verified against the live domain after the deploy, not just the preview:
+`npm run test:amazon -- --rendered https://www.bluneuron.com` passing 36
+assertions including Part C over all 19 routes, `206 Partial Content` still
+answered for both hero video files, and the fold measured again at 320, 360,
+375, 390, 430, 768 and 1440 with no horizontal scroll at any of them.
+
+**THE ROLLBACK TARGET IS THE PREVIOUS HERO:**
 
 ```bash
-npx wrangler rollback 094f0de3-6ff3-46a7-9749-c5a14e138649
+npx wrangler rollback b04019c6-1417-4680-b308-b5dc9d6ca312
 ```
 
-That returns the site to Flipkart-only with the Ads tag and the 94099
-number. **Reach for it if the Amazon listing turns out not to be public** —
-that is the one precondition nobody could verify from here. `curl` gets a
-captcha from Amazon, so the check is a person opening
-<https://www.amazon.in/dp/B0HPL9PKP9> in a private window; the block comment
-on `AMAZON` in `lib/site-config.js` says the same thing and says why. The
-Amazon buttons are in front of customers on every page, the hero included,
-until that is confirmed or rolled back.
+That returns the site to the hero as it stood on 27 November — the card
+under the copy on a phone, no tick lines under the price — with Amazon,
+the Ads tag and the 94099 number all still on. It is the FIRST thing to
+reach for if the phone hero turns out wrong on a real device; it does not
+touch the marketplace switch.
 
-`hero-neuron` was fast-forwarded into both `cloudflare` and `main` AFTER the
-deploy, on an explicit "merge to main" — so all three branches carry the
+`094f0de3-6ff3-46a7-9749-c5a14e138649` is still the FLIPKART-ONLY
+version and is still the one to roll back to if **the Amazon listing turns
+out not to be public** — that is the one precondition nobody could verify
+from here. `curl` gets a captcha from Amazon, so the check is a person
+opening <https://www.amazon.in/dp/B0HPL9PKP9> in a private window; the block
+comment on `AMAZON` in `lib/site-config.js` says the same thing and says
+why. The Amazon buttons are in front of customers on every page, the hero
+included, until that is confirmed or rolled back. Two different failures,
+two different targets: a broken phone hero goes back one version, an Amazon
+listing that is not public goes back two.
+
+`hero-mobile-b` was fast-forwarded into both `cloudflare` and `main` AFTER
+the deploy, on an explicit "merge to main" — so all three branches carry the
 live code and all three are pushed to `origin`. The deploy itself was
 authorised separately, as "approve live", which moves nothing into either
 branch.
@@ -71,10 +103,17 @@ since `b04019c6`, and the detail behind the summary above:
 
 - `HeroBuyButton` renders one button per listed marketplace — "Buy on
   Flipkart" primary, "Buy on Amazon" secondary — instead of just the first.
-  **Stacked full width, one per row, on phones**; side by side from `sm`.
+  **Stacked full width, one per row, below `lg`**; side by side from 1024px.
   52px tall, 16px label, at every width. "See specs" moved below them and is
   a text link now, not a third pill. Measured: both buttons sit above the
   fold at 375x667, 360x640 and 390x844, with no horizontal scroll at 320.
+
+  THE BREAKPOINT MOVED FROM `sm` TO `lg` with `3e57b126` — everything under
+  1024px is the stacked one-column hero now, so a 768px tablet gets the
+  phone layout rather than the row. **The 52px is not negotiable**: when the
+  first screen did not fit, what gave way was the card (76% of the column),
+  the stats (one row of four instead of a 2x2 grid) and 8px of the section's
+  top padding. Never the buttons.
 - The masthead CTA is **"Buy now"**, h-46px / `text-sm` bold / `px-[22px]`,
   the same size on a phone as on a laptop. It used to be a `text-xs` chip
   carrying `hidden sm:inline-flex` — i.e. **no buy affordance in the bar on
@@ -85,16 +124,18 @@ since `b04019c6`, and the detail behind the summary above:
 
 The one thing not verifiable from here: whether that ASIN is public to a
 logged-out customer. `curl` gets a captcha from Amazon, so **somebody has to
-open <https://www.amazon.in/dp/B0HPL9PKP9> in a private window** before this
-ships. The block comment on `AMAZON` says the same thing and says why.
+open <https://www.amazon.in/dp/B0HPL9PKP9> in a private window**. It shipped
+on 27 November without that check and is still unconfirmed; the rollback
+target for it is `094f0de3`, above. The block comment on `AMAZON` says the
+same thing and says why.
 
-IT WAS PROMOTED, NOT REBUILT. `wrangler versions upload` put the version up
-as a preview, it was verified there, and `wrangler versions deploy
-094f0de3...@100` then sent production traffic to those exact bytes. That is
-worth preferring over `wrangler deploy` whenever a preview has already been
-checked: a rebuild between verifying and shipping is a rebuild nobody looked
-at. `npx wrangler deployments list` remains the only authority on what is
-actually out there.
+IT WAS PROMOTED, NOT REBUILT — `3e57b126` as well as the two before it.
+`wrangler versions upload` put the version up as a preview, it was verified
+there, and `wrangler versions deploy <id>@100` then sent production traffic
+to those exact bytes. That is worth preferring over `wrangler deploy`
+whenever a preview has already been checked: a rebuild between verifying and
+shipping is a rebuild nobody looked at. `npx wrangler deployments list`
+remains the only authority on what is actually out there.
 
 THE PREVIOUS DEPLOY DID NOT COME FROM `cloudflare` — version `f4adc2df` was
 built and deployed from `club-v1`, with `cloudflare` brought up to match
@@ -105,11 +146,19 @@ believe the latter.
 - **Vercel no longer serves the domain.** A Vercel deployment may still
   exist and still build, but nothing a visitor sees comes from it.
 - **`main` is not live, though it does carry the live code.** It was caught
-  up to the live Worker on 2026-10-31, as it was on 2026-10-30 — but only
-  ever on a separate, explicit "ship to main", because the deploy itself was
-  authorised as "approve live" and that phrase moves nothing into `main`.
-  Nothing deploys from `main` and merging into it still ships nothing.
-  `iriz-launch` is older than all of this and is not live either.
+  up to the live Worker on 2026-12-01, as it was on 2026-10-31 and
+  2026-10-30 — but only ever on a separate, explicit "ship to main", because
+  the deploy itself was authorised as "approve live" and that phrase moves
+  nothing into `main`. Nothing deploys from `main` and merging into it still
+  ships nothing. `iriz-launch` is older than all of this and is not live
+  either.
+
+  **`main` DOES carry `wrangler.jsonc`, `open-next.config.ts` and
+  `custom-worker.js`** — it has since the first fast-forward, because they
+  are tracked files like any other. So "nothing deploys from `main`" is a
+  rule about who runs what, NOT a thing the repository enforces: a
+  `wrangler deploy` run from a `main` checkout would work. See the warning
+  under *Connecting the branch (Workers Builds)*.
 - **Workers Builds is not connected to the repo.** Pushing to `cloudflare`
   does **not** redeploy. Every deployment is a manual `wrangler deploy` from
   a developer's machine, which means a `wrangler deploy` run here changes
@@ -523,7 +572,9 @@ exception: it read `searchParams` for the `?hero=` override, and a
 request-time API opts the whole route into dynamic rendering. That prop is
 gone with the hero rework, and the build confirms it — `┌ ○ /` in the route
 table, `○` being Static. Every route in the app is prerendered at build time
-as of `b04019c6`. Nothing needs configuring either way, but it changes what
+as of `b04019c6`, and still is under `3e57b126` — the phone layout is CSS
+and `order`, and adds no request-time API. Nothing needs configuring either
+way, but it changes what
 a stale page would mean: an SSR `/` could not serve a stale copy, and a
 prerendered one can.
 
@@ -579,6 +630,20 @@ and set:
 - **Deploy command**: `npx wrangler deploy`
 - **Build variables**: none required; `.env.production` is committed.
 
-Never point Workers Builds at `main` or `godaddy`. Neither has
-`wrangler.jsonc`, and the deploy step would fail — or worse, deploy
-something that was never built for this runtime.
+Never point Workers Builds at `main` or `godaddy` — but for two DIFFERENT
+reasons, and the difference matters because only one of them fails loudly.
+
+`godaddy` has no `wrangler.jsonc`, no `open-next.config.ts` and no
+`custom-worker.js`, so the deploy step simply fails. That is the safe
+failure.
+
+`main` HAS ALL THREE. This file used to say it did not, and that was true
+only until `main` was first fast-forwarded to the live Worker — it has
+carried them ever since, which means a Workers Build pointed at `main`
+would SUCCEED. It would deploy whatever happened to be on the trunk, from a
+branch nothing is supposed to deploy from, with no one having asked. The
+reason to keep Workers Builds off `main` is that `main` is not the release
+branch, not that the attempt would be refused.
+
+It is also why `wrangler versions upload` works from a feature branch cut
+off `main`: the Cloudflare config travels with the trunk now.
