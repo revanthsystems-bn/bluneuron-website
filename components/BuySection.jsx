@@ -3,7 +3,51 @@ import Reveal from './Reveal';
 import StoreButtons from './buy/StoreButtons';
 import { BRAND, HERO, PRODUCT_SHOT, productPlate } from '@/lib/iriz';
 import { BUY_ANCHOR, ROUTES } from '@/lib/routes';
-import { MARKETPLACE, formatInr, sellersAnd, sellersVerb } from '@/lib/site-config';
+import {
+  COMPANY,
+  MARKETPLACE,
+  WARRANTY,
+  WHATSAPP_NUMBER,
+  formatInr,
+  primarySupportPhone,
+  sellersAnd,
+  sellersOr,
+  sellersVerb,
+  telHref,
+} from '@/lib/site-config';
+
+/**
+ * The tick, 16px on lucide's 24x24 grid at its 1.75 stroke, so it sits at the
+ * same weight as the icons in TrustBadges and SupportTiles.
+ *
+ * INLINE SVG, not `lucide-react`, and the reason is the same one
+ * components/ProductShowcase documents: in v1.47 every lucide icon renders
+ * through `Icon.mjs`, which is marked `"use client"` — importing one here
+ * would turn this server component into a client boundary to draw one static
+ * shape three times. The price, the copy and these three lines ship no
+ * JavaScript at all.
+ *
+ * `aria-hidden`, because each tick sits beside its own sentence. A reader
+ * hearing "tick: 1 year BluNeuron warranty" learns nothing the sentence did
+ * not already say, and the <ul> is what carries "these are three separate
+ * assurances" to a screen reader.
+ */
+function Tick() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+    >
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  );
+}
 
 /**
  * The buy card — the closing section of the homepage once SHOW_BUY is on.
@@ -31,6 +75,28 @@ import { MARKETPLACE, formatInr, sellersAnd, sellersVerb } from '@/lib/site-conf
  * and the listing URLs come from lib/site-config.js.
  */
 export default function BuySection() {
+  /*
+   * THE SUPPORT NUMBER, AND THE ONE STATE WHERE THERE ISN'T ONE.
+   *
+   * `primarySupportPhone()` returns null while every configured number is
+   * still a placeholder, and `telHref()` returns null for anything it cannot
+   * dial. So the city half of that line is unconditional and the number half
+   * is not: "Support from Coimbatore" on its own is true, where "Support from
+   * Coimbatore · [TBD]" would be an apology printed under a price.
+   */
+  const phone = primarySupportPhone();
+  const phoneHref = phone ? telHref(phone.number) : null;
+
+  /*
+   * `https://wa.me/` TAKES DIGITS WITH THE COUNTRY CODE AND NOTHING ELSE —
+   * no `+`, no spaces, no dashes. `telHref()` is deliberately not reused:
+   * it keeps the leading `+`, which wa.me treats as part of the number and
+   * resolves to no account at all. See WHATSAPP_NUMBER in lib/site-config.
+   */
+  const whatsappHref = WHATSAPP_NUMBER
+    ? `https://wa.me/${WHATSAPP_NUMBER.replace(/\D/g, '')}`
+    : null;
+
   return (
     <section
       id={BUY_ANCHOR}
@@ -88,6 +154,77 @@ export default function BuySection() {
               <p className="mt-1.5 text-xs text-white/50">{MARKETPLACE.priceNote}</p>
             </div>
 
+            {/* THE THREE THINGS A BUYER CHECKS BEFORE LEAVING FOR A
+                MARKETPLACE, between the price and the buttons because that is
+                the moment they are asked: how long is it covered, who
+                actually ships it, and who answers if it goes wrong.
+
+                NOT ONE OF THE THREE IS TYPED HERE.
+
+                  the period   WARRANTY.label — the tenure "as a reader says
+                               it", which is the field lib/site-config says to
+                               use in prose, always. `months` is the
+                               arithmetic and must not appear in a sentence.
+                               It is quoted on seven other surfaces from this
+                               same field.
+                  the sellers  sellersOr(), off the SELLERS array the
+                               announcement bar reads. Switch AMAZON.live off
+                               and this line says "Flipkart" with no edit
+                               here — which is the whole point of it being a
+                               list. `Or` rather than `And`: one order is
+                               delivered by ONE of them, and it is the same
+                               form MARKETPLACE.fulfilmentNote already uses.
+                  the number   primarySupportPhone() and telHref(), the two
+                               functions every other surface dials through,
+                               so the readable form and the dialled form
+                               cannot drift. The city is COMPANY.city.
+
+                A <ul>, because these are three parallel claims rather than a
+                paragraph — and `role` is untouched: `list-none` removes the
+                markers, not the semantics.
+
+                QUIET ON PURPOSE. 14px at white/70 against a 36-48px price:
+                reassurance sits under the number, it does not compete with
+                it, and the brand blue is spent on the three ticks alone. */}
+            <ul className="mt-5 space-y-2 text-sm leading-snug text-white/70">
+              <li className="flex items-start gap-2.5">
+                <Tick />
+                <span>{WARRANTY.label} BluNeuron warranty</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Tick />
+                <span>Delivered by {sellersOr()}</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Tick />
+                <span>
+                  Support from {COMPANY.city}
+                  {phone ? (
+                    <>
+                      {' '}
+                      <span aria-hidden="true" className="text-white/35">
+                        ·
+                      </span>{' '}
+                      {/* A LINK WHEN IT CAN BE DIALLED, PLAIN TEXT WHEN IT
+                          CANNOT. `telHref` returns null for a masked number,
+                          and an <a href="tel:+91"> would place a real call to
+                          a two-digit prefix. */}
+                      {phoneHref ? (
+                        <a
+                          href={phoneHref}
+                          className="whitespace-nowrap text-white underline decoration-white/25 underline-offset-2 transition-colors hover:decoration-white/60"
+                        >
+                          {phone.number}
+                        </a>
+                      ) : (
+                        <span className="whitespace-nowrap text-white">{phone.number}</span>
+                      )}
+                    </>
+                  ) : null}
+                </span>
+              </li>
+            </ul>
+
             <div className="mt-8">
               {/* StoreButtons, NOT MarketplaceButtons.
 
@@ -105,6 +242,27 @@ export default function BuySection() {
                   lib/buy-destinations.js. */}
               <StoreButtons />
             </div>
+
+            {/* WHATSAPP, OR NOTHING AT ALL.
+                WHATSAPP_NUMBER is '' today and this renders no element — not
+                a disabled link, not "WhatsApp coming soon". A channel that
+                does not answer is worse than one that is not advertised, and
+                `wa.me` with no account behind it lands the visitor on an
+                "invalid number" screen that reads as the site being broken.
+                Put a number in that constant and this line appears. */}
+            {whatsappHref ? (
+              <p className="mt-3 text-xs text-white/50">
+                Questions?{' '}
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline decoration-white/25 underline-offset-2 transition-colors hover:text-white/70 hover:decoration-white/60"
+                >
+                  WhatsApp us
+                </a>
+              </p>
+            ) : null}
 
             <p className="mt-6 text-xs leading-relaxed text-white/55">
               Prices on {sellersAnd()} move with {sellersVerb('its', 'their')} own offers — the
