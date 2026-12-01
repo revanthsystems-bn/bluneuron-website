@@ -2712,6 +2712,194 @@ html.js-anim [data-reveal][data-reveal-in] .tick-path {
     }
   }
 
+  /* ================================================================ *
+   * THE PHONE AND TABLET HERO — a different ORDER, not a different
+   * hero. Everything in this block is inside `max-width: 1023px`, and
+   * that boundary is the whole safety argument: `lg:grid-cols-2` starts
+   * at 1024px, so nothing here can reach the two-column laptop layout.
+   * The laptop and desktop hero is the one that shipped, unchanged.
+   *
+   * ---------------------------------------------------------------- *
+   * WHY THE CARD WAS BELOW THE FOLD, MEASURED RATHER THAN GUESSED
+   * ---------------------------------------------------------------- *
+   * At 375x667 the card's top edge was at y=651 and its bottom at
+   * y=893 — 16px of a 242px card above a 667px fold, which is no card
+   * at all. It was not the card's SIZE. It was its POSITION IN THE
+   * GRID: the card is the SECOND grid item, so on one column the whole
+   * text block laid out above it in source order, and three of those
+   * things sat between the headline and the card:
+   *
+   *     112px   `pt-28` on the section container
+   *      13px   eyebrow
+   *      74px   wordmark (54px + 20px margin)
+   *      48px   headline (28px + 20px margin)
+   *     146px   the two stacked 52px buy buttons (+32px margin)
+   *      60px   "See specs" (44px + 16px margin)
+   *     150px   the stats, as a 2x2 GRID (110px + 40px margin) — one
+   *             row would have cost about 47px
+   *     ------
+   *     603px   bottom of the text column
+   *      48px   the grid's own `gap-12` row gap
+   *     ------
+   *     651px   top of the card, on a 667px screen
+   *
+   * So the fix is the ORDER — the card moves above the stats and the
+   * buttons, which is what the brief asks for — plus one row of stats
+   * instead of two, 8px off the top pad, and slightly tighter margins
+   * between the copy. Shrinking the card is the last 40px, not the
+   * first.
+   * ================================================================ */
+  @media (max-width: 1023px) {
+    /* THE TEXT BLOCK STOPS BEING A BOX. `display: contents` promotes
+       its six children to grid items of the hero grid, which is the
+       only thing that lets the card — their SIBLING, one level up —
+       sit between the headline and the stats. Without it the card can
+       only ever be before or after the whole block, which is the
+       layout this replaces.
+
+       THE COST, AND IT IS PAID BACK BELOW: `display: contents`
+       generates no box, so `.hero-in-text`'s entrance animation has
+       nothing left to animate. The six children take it individually
+       instead — same keyframe, same duration, same curve, no delay on
+       any of them, so they rise together exactly as one block did.
+
+       THE ACCESSIBILITY TREE KEEPS THE DOM ORDER, which here means the
+       reading order stays eyebrow, wordmark, headline, buttons, "See
+       specs", stats, card while the VISUAL order puts the card third.
+       That divergence is deliberate and it is bounded: the only
+       focusable things in this section are the two buy buttons and the
+       specs link, and they keep their order relative to each other, so
+       the focus order (WCAG 2.4.3) is untouched. What moves past them
+       is the card and the stats, and neither is focusable. */
+    .hero-in-text {
+      display: contents;
+    }
+
+    /* The six promoted children, each rising on its own. Listed by the
+       class each already carries rather than as `> *`, which would
+       also catch the aura, the canvas and the stage — all three of
+       which have animations of their own to not be overwritten. */
+    .hero-eyebrow,
+    .hero-grid > h1,
+    .hero-headline,
+    .hero-buy-row,
+    .hero-stats,
+    .hero-grid > a {
+      animation: hero-rise 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    /* THE CARD AT 78% OF THE COLUMN, AND IT IS THE STAGE THAT IS
+       NARROWED, NOT THE CARD. `.hero-chips` is `position: absolute;
+       inset: 0` on the stage, so a card narrower than its stage would
+       leave the chips hanging off its edges — pinned at `left: 4%` of
+       a box that is no longer the card. Narrowing the stage keeps the
+       chip frame and the card the same rectangle, which is what holds
+       every chip inside the card at every width from 320 up.
+
+       76%, not the 80% in the brief, and the four points were bought
+       rather than chosen: at 360x640 — the shortest screen this has to
+       clear — 80% put the second buy button under the fold and 78%
+       left it 9px above one, which is not a margin. The brief says
+       shrink the card rather than the buttons, so this is where the
+       pixels came from. 76% clears 360x640 by 17px and 375x667 by 35.
+       Both figures are measured, not derived; re-measure after any
+       change to the copy above the card. */
+    .hero-stage {
+      width: 76%;
+      margin-inline: auto;
+    }
+
+    /* THE SPEC STRIP: four figures in one row under a hairline. The
+       border and the single row are set in the markup, in Tailwind, so
+       that `lg:` variants can switch both off; the TYPE is set here,
+       because `.hero-stat` and `.type-label` are component classes and
+       this file is where they are defined. */
+    .hero-stats .hero-stat {
+      /* Down from clamp(1.5rem, 2.4vw, 2rem), which is 24px at these
+         widths. 17px is the largest size at which all four figures sit
+         on one line in the ~60px column a 320px screen leaves. */
+      font-size: 1.0625rem;
+      letter-spacing: -0.02em;
+    }
+
+    .hero-stats .type-label {
+      /* 10px, with the tracking pulled in from 0.2em. The TRACKING is
+         what actually overflows a 60px column: at 0.2em "ANSI LM"
+         spends a fifth of its width on the gaps between letters. */
+      font-size: 0.625rem;
+      letter-spacing: 0.12em;
+    }
+
+    /* THE FLOAT, BECAUSE THE TILT IS MOUSE-ONLY.
+       ================================================================
+       components/hero/NeuronNetwork attaches its pointer listeners
+       only when `(hover: hover) and (pointer: fine)` matches, so on a
+       touch screen `--tilt-x`, `--tilt-y` and `--tilt-lift` stay at
+       their fallbacks and the card never moves at all. This gives it
+       the gesture the photograph inside it already had: 6px each way
+       over 6s, delayed past the 0.4s entrance and filled `both`, so it
+       rests on its first keyframe rather than snapping to -6px the
+       moment the delay expires.
+
+       ANIMATING THIS ELEMENT'S TRANSFORM IS SAFE, and that is not an
+       assumption: `.hero-card` declares `isolation: isolate`, which
+       roots `.hero-photo`'s `mix-blend-mode: multiply` group on the
+       card itself, so the blend keeps resolving against the card's own
+       gradient however this transform is composited. The cursor tilt
+       has animated the same property on the same element since it
+       shipped.
+
+       IT REPLACES THE TILT below 1024px rather than composing with it:
+       a keyframe writing `transform` beats the element's own
+       declaration outright. On a touch device there is nothing to
+       replace. On a MOUSE in a window narrower than 1024px the card
+       floats and no longer tilts, which is the right way round — both
+       are decoration, and only one of them can own the property. */
+    .hero-card {
+      animation: hero-card-float 6s ease-in-out 0.6s infinite both;
+    }
+
+    /* ONE 6px GESTURE, NOT TWO STACKED. The photograph and the lens
+       glow carry their own ±6px float at this duration and this delay;
+       left on, the card and its contents would travel 12px apart and
+       the product would swim inside its own frame. The lens keeps its
+       PULSE — that is opacity, in a second animation, and it is what
+       makes the projector read as switched on. */
+    .hero-photo {
+      animation: none;
+    }
+
+    .hero-lens {
+      animation: hero-lens-pulse 3.2s ease-in-out 0.6s infinite both;
+    }
+
+    /* PAUSED OFF SCREEN, ON THE SIGNAL THE CANVAS ALREADY COMPUTES.
+       components/hero/NeuronNetwork owns an IntersectionObserver over
+       this section and already stops its loop when the hero leaves the
+       viewport, the tab is hidden, motion is refused, or the device
+       reports as low-power. It now toggles this class from that same
+       place, so there is ONE answer to "should the hero be moving"
+       rather than two that can disagree. `paused` freezes the card
+       wherever it is, which is off screen by definition. */
+    #showcase.hero-motion-paused .hero-card,
+    #showcase.hero-motion-paused .hero-lens {
+      animation-play-state: paused;
+    }
+  }
+
+  /* ±6px over 6s, the same shape as `hero-float` on the photograph —
+     but on `transform`, because this element is not blended and so has
+     no reason to pay for the `top` workaround that one needs. */
+  @keyframes hero-card-float {
+    0%,
+    100% {
+      transform: translateY(-6px);
+    }
+    50% {
+      transform: translateY(6px);
+    }
+  }
+
   /* NO MOTION AT ALL, and the final state stated outright rather than
      left to `animation: none` on its own. It costs nothing now that
      neither keyframe touches opacity — the worst a bare
@@ -2724,6 +2912,22 @@ html.js-anim [data-reveal][data-reveal-in] .tick-path {
   @media (prefers-reduced-motion: reduce) {
     .hero-in-text,
     .hero-in-card {
+      animation: none;
+      transform: none;
+    }
+
+    /* The six children the phone layout promotes to grid items take
+       the entrance individually, because `display: contents` leaves
+       `.hero-in-text` with no box to animate — so each one has to be
+       stopped here too. They only ever carry an animation below
+       1024px; above it they are plain blocks inside `.hero-in-text`
+       and these declarations are a no-op. */
+    .hero-eyebrow,
+    .hero-grid > h1,
+    .hero-headline,
+    .hero-buy-row,
+    .hero-stats,
+    .hero-grid > a {
       animation: none;
       transform: none;
     }
@@ -2780,6 +2984,12 @@ html.js-anim [data-reveal][data-reveal-in] .tick-path {
        them. */
     .hero-card {
       transition: none;
+      /* The phone layout's float, and its end state stated outright
+         for the same reason the entrance states its own: the resting
+         position must not depend on which keyframe `animation: none`
+         happened to freeze. */
+      animation: none;
+      transform: none;
     }
   }
 }

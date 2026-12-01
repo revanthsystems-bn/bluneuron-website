@@ -47,10 +47,33 @@ import { SHOW_BUY } from '@/lib/site-config';
  *   live; "See specs" moved below the row to make space and is now a text
  *   link rather than a third pill.
  *
- *   DOM ORDER IS STILL THE MOBILE ORDER. Copy first, card second — eyebrow,
- *   wordmark, headline, buttons, stats, then the product and its chips. No
- *   `order:` anywhere, so the accessibility tree and the visual order stay
- *   identical at every width.
+ *   THEIR 52px IS NOT NEGOTIABLE, and the phone layout is written around
+ *   that: when the first screen did not fit, what gave way was the card
+ *   (76% of the column), the stats (one row instead of two) and 8px of the
+ *   section's top padding. Never the buttons.
+ *
+ *   DOM ORDER IS THE ORDER A LAPTOP DRAWS, AND IT IS WHAT A SCREEN READER
+ *   GETS AT EVERY WIDTH. Eyebrow, wordmark, headline, buttons, "See specs",
+ *   stats, then the product and its chips. From 1024px up that is also the
+ *   visual order, exactly as it shipped.
+ *
+ *   BELOW 1024px THE VISUAL ORDER DIFFERS, and this is the one place in the
+ *   hero where it does. A phone draws eyebrow, wordmark, headline, THE CARD,
+ *   the stats, then the two buy buttons and the specs link — the product in
+ *   the middle of the first screen rather than under 490px of copy. It is
+ *   done with `order` on grid items (and `display: contents` on this block,
+ *   so the card can land between two of its children), all of it inside one
+ *   `max-width: 1023px` media block in app/globals.css. The long comment
+ *   there has the measurements that made it necessary and the accessibility
+ *   argument for why a reading order that no longer matches is acceptable
+ *   here: the only focusable elements in the section are the two buy buttons
+ *   and the specs link, and they keep their order relative to each other, so
+ *   nothing changes about focus order.
+ *
+ *   THE LAPTOP AND DESKTOP HERO IS UNTOUCHED. Every class this component
+ *   added for the phone layout is either an `order` that an `lg:` variant
+ *   cancels, a margin whose `lg:` variant restates the value that shipped, or
+ *   a hook class with no rule outside that media block.
  *
  *   THE ENTRANCE IS STILL CSS AND STILL NEVER TRANSPARENT. `.hero-in-text` /
  *   `.hero-in-card` are a 12px rise and nothing else (app/globals.css). An
@@ -142,15 +165,24 @@ export default function Hero() {
           `load` — see components/hero/NeuronNetwork. */}
       <NeuronNetwork />
 
-      <div className="section-container relative grid items-center gap-12 pb-20 pt-28 sm:gap-14 lg:min-h-svh lg:grid-cols-2 lg:gap-16 lg:pb-28 lg:pt-32">
-        {/* ONE animated block for the whole left column, which is what makes
-            the buttons and the stats "come in with" the text rather than
-            needing a stagger of their own. */}
-        <div className="hero-in-text">
+      <div className="hero-grid section-container relative grid items-center pb-20 pt-[104px] lg:min-h-svh lg:grid-cols-2 lg:gap-16 lg:pb-28 lg:pt-32">
+        {/* ONE animated block for the whole left column from `lg` up, which
+            is what makes the buttons and the stats "come in with" the text
+            rather than needing a stagger of their own.
+
+            `contents lg:block` IS THE PHONE LAYOUT'S HINGE. Below 1024px this
+            element generates no box at all, so its six children become grid
+            items of the hero grid and the card — their sibling, one level up
+            — can be ordered between the headline and the stats. The entrance
+            moves onto those six children at that width, because a box that
+            does not exist cannot be animated. Both halves live in the
+            `max-width: 1023px` block in app/globals.css, which also carries
+            the measurements and the accessibility argument. */}
+        <div className="hero-in-text contents lg:block">
           {/* Light blue, where this used to be white/70. Measured at 11.6:1
               on #030303 — comfortably past AA at `.type-label`'s 11px, which
               is the size that made the check worth doing. */}
-          <p className="type-label hero-eyebrow">{HERO.eyebrow}</p>
+          <p className="type-label hero-eyebrow order-1 lg:order-none">{HERO.eyebrow}</p>
 
           {/* TWO CHILDREN, one for each audience — unchanged, and
               deliberately so: this is the page's only <h1> and the strongest
@@ -174,7 +206,7 @@ export default function Hero() {
               family, size, weight, tracking, leading, colour and the
               `text-transform: none` all cascade down. */}
           <h1
-            className="type-display font-iriz mt-5 text-white"
+            className="type-display font-iriz order-2 mt-4 text-white lg:order-none lg:mt-5"
             style={{ textTransform: 'none' }}
           >
             <span className="sr-only">{HERO.accessibleName}</span>
@@ -187,7 +219,7 @@ export default function Hero() {
               sentence that states no section into the document structure.
               `.hero-headline` carries the size; `.hero-shimmer` carries the
               gradient and the 4s pass. */}
-          <p className="hero-headline mt-5 max-w-md text-white">
+          <p className="hero-headline order-3 mt-4 max-w-md text-white lg:order-none lg:mt-5">
             {taglineLead}
             {taglineLead ? ' ' : null}
             <span className="hero-shimmer">{taglineAccent}</span>
@@ -200,10 +232,12 @@ export default function Hero() {
               one per row; from `sm` they sit side by side at their label
               widths. The geometry is all in that component.
 
-              `gap-2.5` is the 10px between the stacked buttons. It stays
-              `sm:gap-3` above, because that is the gap the row already had
-              and nothing about the wider layout asked for it to change. */}
-          <div className="mt-8 flex flex-wrap items-center gap-2.5 sm:gap-3">
+              `gap-2.5` is the 10px between the stacked buttons, and it now
+              holds all the way to `lg:gap-3` rather than to `sm:gap-3`. The
+              breakpoint moved with the rest of the phone layout: everything
+              below 1024px is the stacked, one-column hero now, so a tablet
+              at 768px gets the stacked spacing rather than the row's. */}
+          <div className="hero-buy-row order-6 mt-[18px] flex flex-wrap items-center gap-2.5 lg:order-none lg:mt-8 lg:gap-3">
             {/* SHOW_BUY gates the store buttons and nothing else. With it off
                 this row is empty and "See specs" below is the first screen's
                 only action — see lib/site-config. */}
@@ -219,7 +253,7 @@ export default function Hero() {
               2.2 target-size exemption for inline links does not apply. */}
           <Link
             href={ROUTES.specs}
-            className="mt-4 inline-flex min-h-[44px] items-center text-sm font-medium text-white/70 underline decoration-white/25 underline-offset-4 transition-colors hover:text-white hover:decoration-white/60"
+            className="order-7 mt-3.5 inline-flex min-h-[44px] items-center justify-self-start text-sm font-medium text-white/70 underline decoration-white/25 underline-offset-4 transition-colors hover:text-white hover:decoration-white/60 lg:order-none lg:mt-4"
           >
             See specs
           </Link>
@@ -239,10 +273,28 @@ export default function Hero() {
               description list has to be term-then-description to be valid —
               `flex-col-reverse` paints the big number above its label without
               reordering the markup. */}
-          <dl className="mt-10 grid max-w-md grid-cols-2 gap-x-6 gap-y-6 sm:gap-x-10 lg:max-w-none lg:grid-cols-4 lg:gap-x-6">
+          <dl className="hero-stats order-5 mt-5 grid max-w-md grid-cols-4 gap-x-2 border-t border-white/10 pt-3 lg:order-none lg:mt-10 lg:max-w-none lg:grid-cols-4 lg:gap-x-6 lg:gap-y-6 lg:border-t-0 lg:pt-0">
             {HERO_STATS.map((stat) => (
-              <div key={stat.label} className="flex flex-col-reverse gap-1.5">
-                <dt className="type-label text-white/60">{stat.label}</dt>
+              <div key={stat.label} className="flex flex-col-reverse gap-1 lg:gap-1.5">
+                <dt className="type-label text-white/60">
+                  {/* TWO LABELS, EXACTLY ONE OF THEM RENDERED.
+                      `hidden` is `display: none`, which takes the other out of
+                      the ACCESSIBILITY TREE along with its box — so a phone
+                      never announces "Native Full HD" under a figure drawn as
+                      "FULL HD", and a laptop never reads both. Same mechanism
+                      the third chip already uses.
+
+                      Both forms are DATA (HERO_STATS.label / .shortLabel in
+                      lib/iriz.js); neither is an abbreviation invented in a
+                      component. The full one is what shipped and is what every
+                      width from 1024px up still draws.
+
+                      `inline`, not `block`: `.hero-stat` sits in a
+                      `flex-col-reverse` box, so the <dt> is the flex item and
+                      this span is just its text. */}
+                  <span className="lg:hidden">{stat.shortLabel}</span>
+                  <span className="hidden lg:inline">{stat.label}</span>
+                </dt>
                 <dd className="hero-stat text-white">{stat.value}</dd>
               </div>
             ))}
@@ -255,7 +307,7 @@ export default function Hero() {
             off. The ENTRANCE lives here too, so the rise and the tilt are on
             two different elements and cannot overwrite each other's
             `transform`. */}
-        <div className="hero-in-card hero-stage">
+        <div className="hero-in-card hero-stage order-4 mt-4 w-[76%] self-center justify-self-center lg:order-none lg:mt-0 lg:w-auto">
           {/* THE CARD. `isolation: isolate` on it is load-bearing, not
               tidiness — see `.hero-card` in app/globals.css: it is what the
               photograph's `mix-blend-mode: multiply` blends against, and it

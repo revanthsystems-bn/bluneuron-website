@@ -58,6 +58,13 @@ import { useEffect, useRef } from 'react';
  *   reduced motion / low power
  *                          never starts at all — see below.
  *
+ * All three now brake the CARD'S CSS FLOAT as well as the canvas. `sync()`
+ * toggles `hero-motion-paused` on the section from the same boolean it uses
+ * to start or cancel the loop, and app/globals.css pauses the phone layout's
+ * card float and the lens pulse on that class. One decision, two kinds of
+ * animation — rather than a second observer that could disagree with this
+ * one about whether the hero is on screen.
+ *
  * ---------------------------------------------------------------------------
  * TWO STATIC MODES, AND THEY DRAW THE SAME PICTURE
  * ---------------------------------------------------------------------------
@@ -447,6 +454,21 @@ export default function NeuronNetwork() {
     function sync() {
       if (disposed || !started) return;
       const should = onScreen && !document.hidden && !reduceQuery.matches && !lowPower;
+      /* THE CSS LOOPS FOLLOW THE CANVAS, from this one decision.
+         ================================================================
+         The phone layout floats the card with a CSS animation (see
+         `.hero-card` inside `max-width: 1023px` in app/globals.css), and
+         a CSS animation has no idea whether its element is on screen.
+         This is the only place on the page that already knows — there is
+         an IntersectionObserver, a `visibilitychange` listener and the
+         reduced-motion query feeding the line above — so the class is
+         toggled from the same boolean rather than from a second observer
+         that could disagree with this one.
+
+         A CLASS ON THE SECTION, not an inline style on the card: the
+         selector in the stylesheet can then name every looping element
+         at once, and nothing here has to know which they are. */
+      section.classList.toggle('hero-motion-paused', !should);
       if (should) {
         if (!frame) frame = requestAnimationFrame(tick);
       } else {
@@ -608,6 +630,9 @@ export default function NeuronNetwork() {
       section.removeEventListener('pointerleave', onPointerLeave);
       reduceQuery.removeEventListener('change', onPreferenceChange);
       clearTilt();
+      // Leave nothing paused behind: the stylesheet's resting state is the
+      // float running, and a class left on the section would freeze it.
+      section.classList.remove('hero-motion-paused');
     };
   }, []);
 
