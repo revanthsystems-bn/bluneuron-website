@@ -26,9 +26,10 @@
  *      deployed in lockstep with the other.
  *
  *   2. VALIDATES THEM DIFFERENTLY, deliberately. `invoiceNo` is held to the
- *      new rule (4-40 characters, letters digits and - / . only) because the
- *      site that sends it enforces exactly that rule first. A payload that
- *      carries only `orderId` is a LEGACY payload and keeps the old, lenient
+ *      new rule (1-40 characters, letters digits and / - _ . # and spaces)
+ *      because the site that sends it enforces exactly that rule first. A
+ *      payload that carries only `orderId` is a LEGACY payload and keeps the
+ *      old, lenient
  *      rule (non-empty, at most 200 characters) — tightening it here would
  *      reject live submissions whose order IDs this script has been happily
  *      accepting for months, which is precisely the breakage to avoid.
@@ -99,11 +100,20 @@ const PURCHASE_SOURCES = [
  * ------------------------------------------------------------------ */
 
 // Mirrors INVOICE_NO_MIN / MAX / PATTERN in lib/warranty.js. Letters, digits
-// and `- / .` — enough for an Amazon invoice number, a Flipkart
-// FAABCD2601234567, and the BN/2026-27/0042 shape a dealer's book uses.
-const INVOICE_NO_MIN = 4;
+// and `/ - _ . #` and spaces — enough for an Amazon invoice number, a
+// Flipkart FAABCD2601234567, the BN/2026-27/0042 shape a dealer's book uses,
+// and the `No. 57` / `BILL #12` shapes a hand-written bill book uses.
+//
+// THE FLOOR IS ONE CHARACTER, NOT FOUR. A dealer's bill book starts at 1 and
+// reaches 57 before the year is out, and those customers could not register
+// at all — the form refused them with "An invoice number is 4-40 characters."
+// and there was nothing they could type to satisfy it. If this constant and
+// lib/warranty.js ever disagree, the customer gets past the form and this
+// script rejects the row AFTER they have filled it in, which is the worst of
+// both: the website change is useless until this file is redeployed.
+const INVOICE_NO_MIN = 1;
 const INVOICE_NO_MAX = 40;
-const INVOICE_NO_PATTERN = /^[A-Za-z0-9\-/.]+$/;
+const INVOICE_NO_PATTERN = /^[A-Za-z0-9 _#\-/.]+$/;
 
 /* ------------------------------------------------------------------ *
  * THE SERIAL NUMBER, AND ITS CHECK LETTER
@@ -356,11 +366,14 @@ function handleClaim(draft, properties) {
  *
  * TWO RULES, ONE FIELD, and that is the point:
  *
- *   `invoiceNo` present   STRICT. 4-40 characters, letters digits and - / .
- *                         The site that sends this key has already applied
- *                         exactly this rule (parseInvoiceNo in
- *                         lib/warranty.js), so anything failing here is a
- *                         direct POST rather than a customer.
+ *   `invoiceNo` present   THE SHARED RULE. 1-40 characters, letters digits
+ *                         and / - _ . # and spaces. The site that sends this
+ *                         key has already applied exactly this rule
+ *                         (parseInvoiceNo in lib/warranty.js), so anything
+ *                         failing here is a direct POST rather than a
+ *                         customer. It is no longer meaningfully "strict":
+ *                         the floor came down to one character because a
+ *                         dealer's bill number really can be `1`.
  *
  *   `orderId` only        LEGACY, and lenient: non-empty, at most 200
  *                         characters, as this script has always accepted.

@@ -12,6 +12,25 @@
  * `expect` is the status the route should return. A 200 ANYWHERE IN THIS
  * OUTPUT IS A FAILURE — it means something invalid was accepted, and may mean
  * a row was written.
+ *
+ * ===========================================================================
+ * KNOWN WEAKNESS, LEFT IN DELIBERATELY: these bodies send `purchaseSource`,
+ * and the registration route reads `body.marketplace`
+ * (app/api/warranty-registration/route.js). So `marketplace` is `undefined`
+ * on every case here and each one 400s on the purchase-source allow-list
+ * ALONE, whatever else the body contains. The per-field assertions below
+ * therefore prove less than their names suggest — they prove the route
+ * refuses the body, not that it refuses it for the stated reason.
+ *
+ * It is NOT fixed here, and that is the careful choice rather than the lazy
+ * one: correcting the key is what would let a body reach the end of
+ * validation, and the next mistake in this file then posts a real row to the
+ * real sheet. The per-field rules are pinned where they can be exercised
+ * without a network call at all — scripts/test-invoice-no.mjs for the invoice
+ * number, scripts/test-codegs.mjs for what the Sheet accepts. What this file
+ * is actually good for is the transport layer: method, body size, malformed
+ * JSON, the honeypot.
+ * ===========================================================================
  */
 
 const base = (process.argv[2] || 'http://localhost:3000').replace(/\/+$/, '');
@@ -22,7 +41,13 @@ const REG = {
   email: 'not-an-email',          // invalid by default, so a typo cannot pass
   phone: '12345',
   purchaseSource: 'Nowhere',
-  invoiceNo: 'X',                 // under the 4-character floor
+  // INVALID BY LENGTH, and it has to stay invalid by something. This was
+  // `'X'` — "under the 4-character floor" — until the floor came down to one
+  // character, which made it VALID and quietly turned several cases below
+  // into payloads that would be forwarded to the live Apps Script and written
+  // to the real warranty sheet. Over the ceiling is the invalidity that no
+  // loosening of the rule can take away. See the header above.
+  invoiceNo: 'F'.repeat(41),
   purchaseDate: '2026-13-45',
   serialNumber: 'X',              // optional, but 'X' is not a valid serial
 };
@@ -44,18 +69,29 @@ const CASES = [
     body: { ...REG, email: 'x@example.com', purchaseSource: 'Amazon', purchaseDate: '2099-01-01' } },
   { route: '/api/warranty-registration', name: 'field over 200 chars', expect: 400,
     body: { ...REG, email: 'x@example.com', purchaseSource: 'Amazon', purchaseDate: '2026-01-01', name: 'A'.repeat(500) } },
-  { route: '/api/warranty-registration', name: 'invoice number with a space in it', expect: 400,
+  // A SPACE IS NO LONGER INVALID — a dealer's bill says `No. 57` — so the
+  // case that used to assert `'FA ABCD 2601'` is refused has been replaced by
+  // one that is still refused: a character outside the set. Keeping the old
+  // case would not merely have failed, it would have PASSED validation and
+  // written a row to the live sheet.
+  { route: '/api/warranty-registration', name: 'invoice number with a character outside the set', expect: 400,
     body: { ...REG, email: 'x@example.com', purchaseSource: 'Amazon', purchaseDate: '2026-01-01',
-      invoiceNo: 'FA ABCD 2601', serialNumber: '' } },
+      invoiceNo: 'FA@ABCD', serialNumber: '' } },
   { route: '/api/warranty-registration', name: 'invoice number over 40 chars', expect: 400,
     body: { ...REG, email: 'x@example.com', purchaseSource: 'Amazon', purchaseDate: '2026-01-01',
       invoiceNo: 'F'.repeat(41), serialNumber: '' } },
+  { route: '/api/warranty-registration', name: 'empty invoice number', expect: 400,
+    body: { ...REG, email: 'x@example.com', purchaseSource: 'Amazon', purchaseDate: '2026-01-01',
+      invoiceNo: '   ', serialNumber: '' } },
   { route: '/api/warranty-registration', name: 'serial with a wrong check letter', expect: 400,
     body: { ...REG, email: 'x@example.com', purchaseSource: 'Amazon', purchaseDate: '2026-01-01',
       invoiceNo: 'FAABCD2601234567', serialNumber: 'IRZT6XA001Y' } },
+  // `orderId: 'X'` was the old spelling of this case and is VALID now — one
+  // character clears the floor. Over the ceiling keeps it invalid under both
+  // the strict path and the lenient legacy one.
   { route: '/api/warranty-registration', name: 'legacy orderId, still invalid on its own', expect: 400,
     body: { ...REG, email: 'x@example.com', purchaseSource: 'Amazon', purchaseDate: '2026-01-01',
-      invoiceNo: undefined, orderId: 'X' } },
+      invoiceNo: undefined, orderId: 'F'.repeat(41) } },
   { route: '/api/warranty-registration', name: 'body over the 10KB cap', expect: 413,
     body: { ...REG, serialNumber: 'A'.repeat(11 * 1024) } },
   { route: '/api/warranty-registration', name: 'GET instead of POST', expect: 405, method: 'GET' },

@@ -207,9 +207,24 @@ function assertOff(c) {
 
   // The form hint under the invoice-number field — the leak this test was
   // written for.
+  //
+  // IT NAMES NO SELLER AT ALL NOW, in either state, so this assertion is
+  // stronger than it was rather than weaker: the hint used to interpolate
+  // `sellersOr()` so that it tracked the switch, and the test checked it
+  // tracked it correctly. The sentence has since been rewritten to
+  // "The bill or invoice number printed on your receipt." — no seller,
+  // because most of the people the field was blocking were not buying from a
+  // marketplace at all (see INVOICE_NO_HINT in lib/warranty.js). A hint with
+  // no seller in it cannot leak one, and pinning that is what stops a name
+  // creeping back in on either side of the switch.
   check(
     'OFF  INVOICE_NO_HINT does not name Amazon',
     !/amazon/i.test(c.invoiceHint),
+    c.invoiceHint
+  );
+  check(
+    'OFF  INVOICE_NO_HINT names no seller at all',
+    !/amazon|flipkart/i.test(c.invoiceHint),
     c.invoiceHint
   );
 
@@ -300,9 +315,15 @@ function assertOn(c, asin, url) {
     c.buyLabels[0]
   );
 
+  // STILL NO SELLER, WITH THE SWITCH ON. This assertion used to read
+  // "names both marketplaces" and required exactly that. It is inverted
+  // deliberately: the hint no longer interpolates the seller list, so the
+  // thing to pin is that turning Amazon ON does not put a seller back into a
+  // sentence that is now about the customer's receipt rather than about where
+  // they bought. See the note at the OFF assertion above.
   check(
-    'ON   INVOICE_NO_HINT names both marketplaces',
-    /amazon/i.test(c.invoiceHint) && /flipkart/i.test(c.invoiceHint),
+    'ON   INVOICE_NO_HINT still names no seller',
+    !/amazon|flipkart/i.test(c.invoiceHint),
     c.invoiceHint
   );
 

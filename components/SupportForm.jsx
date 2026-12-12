@@ -7,9 +7,9 @@ import { isValidEmail, normalizePhone, submitSupportRequest } from '@/lib/web3fo
 import { registerWarranty } from '@/lib/warranty-registration';
 import { SUPPORT_PURCHASE_SOURCES } from '@/lib/site-config';
 import {
-  INVOICE_NO_EXAMPLE,
   INVOICE_NO_HINT,
   INVOICE_NO_MAX,
+  INVOICE_NO_PLACEHOLDER,
   SERIAL_ERROR,
   invoiceNoError,
   parseInvoiceNo,
@@ -468,7 +468,7 @@ export default function SupportForm({ kind = 'registration' }) {
             spellCheck={false}
             inputMode="text"
             maxLength={INVOICE_NO_MAX}
-            placeholder={`e.g. ${INVOICE_NO_EXAMPLE}`}
+            placeholder={INVOICE_NO_PLACEHOLDER}
             {...inputProps('invoiceNo')}
           />
         </Field>

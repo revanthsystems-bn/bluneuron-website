@@ -6,7 +6,7 @@ import SupportForm from '@/components/SupportForm';
 import { BRAND } from '@/lib/iriz';
 import { ROUTES, routeRobots } from '@/lib/routes';
 import { pageMetadata } from '@/lib/seo';
-import { WARRANTY, sellersOr } from '@/lib/site-config';
+import { WARRANTY } from '@/lib/site-config';
 
 export const metadata = {
   ...pageMetadata({
@@ -61,19 +61,21 @@ export default function WarrantyRegistrationPage() {
                   className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-accent-soft"
                   aria-hidden="true"
                 />
-                {/* The sellers are INTERPOLATED. This sentence is a second
-                    copy of INVOICE_NO_HINT (lib/warranty.js), which the form
-                    field itself renders a few hundred pixels below it, and it
-                    used to name Amazon as a literal while every other surface
-                    on the site had withdrawn it — see the note on that
-                    constant. Two copies of a sentence is its own problem, but
-                    they are worded differently on purpose (this one is a
-                    bullet in a "what you will need" list, that one is a hint
-                    under an input), so what matters is that both read the
-                    seller list from the same switch. */}
+                {/* NO SELLER IS NAMED HERE ANY MORE. This sentence is a
+                    second copy of INVOICE_NO_HINT (lib/warranty.js), which the
+                    form field itself renders a few hundred pixels below it.
+                    It used to interpolate `sellersOr()` so it could not leak a
+                    withdrawn marketplace — see the note on that constant for
+                    why the seller list came out of both of them altogether.
+                    Two copies of a sentence is its own problem, but they are
+                    worded differently on purpose (this one is a bullet in a
+                    "what you will need" list, that one is a hint under an
+                    input), so what matters is that neither frames the field as
+                    a marketplace-only field: a dealer's bill number counts,
+                    and it is frequently a single digit. */}
                 <span>
                   Your <strong className="font-semibold text-white/85">invoice number</strong> —
-                  printed on your invoice from {sellersOr()}, or from the dealer you bought from.
+                  the bill or invoice number printed on your receipt. A short one is fine.
                 </span>
               </li>
               <li className="flex gap-2.5">

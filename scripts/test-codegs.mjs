@@ -284,17 +284,31 @@ console.log('\nThe live site (orderId, unchanged):');
   eq(sheets['Warranty Registrations'].cells[1][7], 'BNA510SH2026000917', 'and is stored verbatim');
 }
 
-/* --- 3. The invoice number, under the strict rule. */
-console.log('\nThe invoice number, strictly (updated site only):');
+/* --- 3. The invoice number: ANY LENGTH FROM 1 TO 40.
+ *
+ * THE SHORT ONES ARE THE POINT OF THIS BLOCK. A dealer's bill book starts at
+ * 1, and under the old 4-character floor every one of those customers was
+ * refused by a form that offered them nothing they could type instead. If
+ * this script is redeployed with the old floor still in it, "1" fails HERE
+ * while the website accepts it — the customer fills the form in and the row
+ * is rejected afterwards. That is what these first three cases catch. */
+console.log('\nThe invoice number, 1-40 characters (updated site only):');
 {
   const cases = [
+    ['1', true, 'ONE DIGIT — a dealer bill book starts here'],
+    ['57', true, 'two digits'],
+    ['A12', true, 'three characters, mixed'],
+    ['F'.repeat(40), true, 'forty characters is exactly the ceiling'],
     ['FAABCD2601234567', true, 'a Flipkart invoice number'],
     ['BN/2026-27/0042', true, 'a dealer book number with slashes'],
     ['AB.12', true, 'dots are allowed'],
-    ['ABC', false, 'three characters is under the floor'],
+    ['No. 57', true, 'spaces are allowed now'],
+    ['BILL #12', true, 'a hash is allowed now'],
+    ['INV_2026-57', true, 'an underscore is allowed now'],
+    ['', false, 'empty is refused'],
+    ['   ', false, 'nothing but spaces trims to empty and is refused'],
     ['F'.repeat(41), false, 'forty-one characters is over the ceiling'],
-    ['FA ABCD 2601', false, 'a space is refused'],
-    ['FA#ABCD', false, 'a hash is refused'],
+    ['FA@ABCD', false, 'a character outside the set is still refused'],
     ['  FAABCD2601  ', true, 'surrounding whitespace is trimmed, not refused'],
   ];
   for (const [value, expected, label] of cases) {
@@ -369,6 +383,42 @@ console.log('\nDe-duplication:');
   const rows = sheets['Warranty Registrations'].cells;
   ok(rows.length === 2, 'a resubmitted registration id overwrites its own row', `${rows.length} rows`);
   eq(rows[1][1], 'Test Person Again', 'with the newer values');
+}
+
+/* THE KEY IS THE REGISTRATION ID, NOT THE INVOICE NUMBER — and this is the
+ * assertion that keeps it that way.
+ *
+ * Now that `1` and `57` are acceptable invoice numbers, two unrelated
+ * customers WILL collide on the invoice number alone: a dealer's bill book
+ * hands out `1` once a year, and two different people will register against
+ * it. If anything in this script ever starts de-duplicating on the invoice
+ * number, the second of those customers silently overwrites the first — one
+ * row where there should be two, and a registration that vanished without an
+ * error anybody saw. Different serial, different registration id, same
+ * invoice number: BOTH rows must survive. */
+{
+  const sheets = { 'Warranty Registrations': makeSheet('Warranty Registrations', [[...REG_HEADERS_OLD]]) };
+  const run = runScript({ sheets });
+  run.post(registration({
+    registrationId: '11111111-2222-4333-8444-555555555555',
+    invoiceNo: '1',
+    orderId: '1',
+    serialNumber: 'IRZT6XA001D',
+    fullName: 'First Customer',
+  }));
+  run.post(registration({
+    registrationId: '99999999-8888-4777-8666-555555555555',
+    invoiceNo: '1',
+    orderId: '1',
+    serialNumber: 'IRZT6XA002P',
+    fullName: 'Second Customer',
+  }));
+  const rows = sheets['Warranty Registrations'].cells;
+  ok(rows.length === 3,
+    'the SAME invoice number with a different serial keeps BOTH registrations',
+    `${rows.length} rows (want 3: a header and two registrations)`);
+  eq(rows[1][1], 'First Customer', 'the first customer is still there');
+  eq(rows[2][1], 'Second Customer', 'and the second did not overwrite them');
 }
 
 /* --- 7. A sheet already on the NEW headers is left alone. */
