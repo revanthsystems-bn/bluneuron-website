@@ -8,7 +8,7 @@ import {
   isValidClaimReference,
   newClaimReference,
   parseInvoiceNo,
-  parseOptionalSerial,
+  parseRequiredSerial,
 } from '@/lib/warranty';
 
 /**
@@ -201,8 +201,10 @@ async function sendByEmail(claim) {
         phone: claim.phone,
         claim_reference: claim.claimRef,
         invoice_number: claim.invoiceNo,
-        // Omitted when blank - Web3Forms renders every key it is given, and
-        // an empty "serial_number" row is noise in the inbox.
+        // ALWAYS PRESENT now that the serial is required. The conditional
+        // spread stays because Web3Forms renders every key it is given and
+        // an empty row is noise in the inbox — which is the behaviour to
+        // keep if a field here ever becomes optional again.
         ...(claim.serialNumber ? { serial_number: claim.serialNumber } : {}),
         issue_type: claim.issueType,
         message:
@@ -213,7 +215,7 @@ async function sendByEmail(claim) {
           + `Email: ${claim.email}\n`
           + `Phone: ${claim.phone}\n`
           + `Invoice number: ${claim.invoiceNo}\n`
-          + `Serial number: ${claim.serialNumber || 'not given'}\n`
+          + `Serial number: ${claim.serialNumber}\n`
           + `Issue: ${claim.issueType}\n\n`
           + `Description:\n${claim.description}`,
         source: 'warranty-claim-fallback',
@@ -263,8 +265,12 @@ export async function POST(request) {
   const invoiceNo = parseInvoiceNo(
     typeof body.invoiceNo === 'string' ? body.invoiceNo : body.orderId
   );
-  // Optional, and check-lettered when given. See parseOptionalSerial.
-  const serial = parseOptionalSerial(body.serialNumber);
+  // REQUIRED and check-lettered, same rule and same reason as the
+  // registration route: a claim names the unit it is about, and this route
+  // is a public endpoint rather than a form. See parseRequiredSerial in
+  // lib/warranty.js. Code.gs is unchanged and does not need to be — it
+  // accepts a serial that checks out, which is all this now forwards.
+  const serial = parseRequiredSerial(body.serialNumber);
   const serialNumber = serial.value ?? '';
   const issueType = body.issueType;
   const description = typeof body.description === 'string' ? body.description.trim() : '';

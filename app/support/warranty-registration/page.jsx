@@ -84,12 +84,15 @@ export default function WarrantyRegistrationPage() {
                   aria-hidden="true"
                 />
                 <span>
-                  The <strong className="font-semibold text-white/85">serial number</strong> from
-                  the sticker on the box, if your unit has one.{' '}
-                  {/* `/50` is the contrast floor on this background — `/45`
-                      measured under 4.5:1 and axe-core flagged it. Same rule
-                      as the hints in components/SupportForm. */}
-                  <span className="text-white/50">Optional.</span>
+                  The <strong className="font-semibold text-white/85">serial number</strong> —
+                  eleven characters on the sticker under the projector, and on the box.{' '}
+                  {/* IT SAYS "REQUIRED" IN WORDS because this bullet used to
+                      say "Optional." in the same slot, and someone who
+                      registered a unit before today will skim rather than
+                      read. `/50` is the contrast floor on this background —
+                      `/45` measured under 4.5:1 and axe-core flagged it.
+                      Same rule as the hints in components/SupportForm. */}
+                  <span className="text-white/50">Required.</span>
                 </span>
               </li>
               <li className="flex gap-2.5">

@@ -15,12 +15,14 @@ import {
   INVOICE_NO_HINT,
   INVOICE_NO_MAX,
   INVOICE_NO_PLACEHOLDER,
-  SERIAL_ERROR,
+  SERIAL_HINT,
+  WARRANTY_SERIAL_EXAMPLE,
   invoiceNoError,
   parseInvoiceNo,
-  parseOptionalSerial,
+  parseRequiredSerial,
+  serialError,
 } from '@/lib/warranty';
-import { SERIAL_EXAMPLE, SERIAL_LENGTH, normalizeSerial } from '@/lib/club-serial';
+import { SERIAL_LENGTH, normalizeSerial } from '@/lib/club-serial';
 import { ROUTES } from '@/lib/routes';
 
 /**
@@ -91,7 +93,12 @@ function Field({ label, htmlFor, hint, error, errorId, optional = false, childre
       <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-medium text-white/50">
         {label}{' '}
         {optional ? (
-          /* "(optional)" is WORDS, where the asterisk is a glyph with a
+          /* UNREACHED TODAY — every field is required, so OPTIONAL_FIELDS
+             is empty. Kept, with its reasoning, because the serial was the
+             one member until 13 December 2026 and the next optional field
+             should not have to rediscover this.
+
+             "(optional)" is WORDS, where the asterisk is a glyph with a
              legend somewhere else. One optional field among seven required
              ones is exactly the case where a missing asterisk is read as an
              oversight rather than as permission to skip it.
@@ -142,8 +149,14 @@ const LABELS = {
  * A SET rather than a flag on each call site, so the asterisk the <Field>
  * draws, the `aria-required` the input carries and the validation rule
  * cannot drift apart — all three read this.
+ *
+ * IT IS EMPTY, AND THE MACHINERY STAYS. The serial was its one member until
+ * the serial became required — see parseRequiredSerial in lib/warranty.js
+ * for what that costs and what it buys. An empty set renders every label
+ * with its asterisk, which is correct today, and the next optional field is
+ * a one-word change here rather than a re-derivation of three call sites.
  */
-const OPTIONAL_FIELDS = new Set(['serialNumber']);
+const OPTIONAL_FIELDS = new Set([]);
 
 const MODES = {
   registration: {
@@ -280,11 +293,12 @@ export default function SupportForm({ kind = 'registration' }) {
     } else if (fields.purchaseDate > todayIso()) {
       next.purchaseDate = 'The purchase date cannot be in the future.';
     }
-    // OPTIONAL, and held to the Club's check letter when it is given. Blank
-    // is a supported answer: units sold before the carton labels existed do
-    // not have one. See parseOptionalSerial in lib/warranty.js.
-    if (!parseOptionalSerial(fields.serialNumber).ok) {
-      next.serialNumber = SERIAL_ERROR;
+    // REQUIRED, and held to the Club's check letter. Two different
+    // sentences — blank and wrong are different problems. See
+    // parseRequiredSerial and serialError in lib/warranty.js.
+    const serialMessage = serialError(fields.serialNumber);
+    if (serialMessage) {
+      next.serialNumber = serialMessage;
     }
     if (isClaim && !fields.issue.trim()) {
       next.issue = 'Describe what is happening so we can help.';
@@ -317,9 +331,10 @@ export default function SupportForm({ kind = 'registration' }) {
         marketplace: fields.marketplace,
         invoiceNo: parseInvoiceNo(fields.invoiceNo),
         purchaseDate: fields.purchaseDate,
-        // Normalised, or omitted entirely. Never the empty string: a blank
-        // serial must not travel as a value that looks like one.
-        serialNumber: parseOptionalSerial(fields.serialNumber).value ?? '',
+        // Normalised and upper case. `validate()` has already refused a
+        // blank or a failing check letter, so `value` is a real serial by
+        // the time this runs.
+        serialNumber: parseRequiredSerial(fields.serialNumber).value ?? '',
         botcheck: Boolean(botcheckRef.current?.checked),
       };
       if (isClaim) {
@@ -567,12 +582,7 @@ export default function SupportForm({ kind = 'registration' }) {
         </Field>
 
         <div className="sm:col-span-2">
-          <Field
-            {...fieldProps(
-              'serialNumber',
-              `${SERIAL_LENGTH} characters, on the sticker on the box or under the projector — e.g. ${SERIAL_EXAMPLE}. Leave it blank if your unit has no sticker.`
-            )}
-          >
+          <Field {...fieldProps('serialNumber', SERIAL_HINT)}>
             <input
               type="text"
               autoComplete="off"
@@ -582,7 +592,7 @@ export default function SupportForm({ kind = 'registration' }) {
               /* Room for the grouping people type ("IRZ-T6X-A001-D"); the
                  dashes and spaces are stripped as they go in. */
               maxLength={SERIAL_LENGTH + 4}
-              placeholder={SERIAL_EXAMPLE}
+              placeholder={WARRANTY_SERIAL_EXAMPLE}
               {...inputProps('serialNumber', 'font-mono uppercase tracking-[0.18em]')}
               onChange={updateSerial}
             />

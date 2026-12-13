@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { readJsonBody } from '@/lib/request-body';
 import { isValidEmail, normalizePhone } from '@/lib/web3forms';
-import { parseInvoiceNo, parseOptionalSerial } from '@/lib/warranty';
+import { parseInvoiceNo, parseRequiredSerial } from '@/lib/warranty';
 import {
   SUPPORT_PURCHASE_SOURCES,
   purchaseSourceNeedsVerification,
@@ -138,12 +138,21 @@ export async function POST(request) {
   );
 
   /*
-   * THE SERIAL IS OPTIONAL, and validated against the Club's check letter
-   * when it is given. `ok: false` means something was typed that does not
-   * check out — refused, rather than stored as a serial that matches no unit.
-   * See parseOptionalSerial in lib/warranty.js.
+   * THE SERIAL IS REQUIRED, and validated against the Club's check letter.
+   * `ok: false` is either nothing sent or something that does not check out,
+   * and both are refused here rather than forwarded — a row with no serial,
+   * or with one that matches no unit, is a row support cannot act on.
+   *
+   * ENFORCED HERE AND NOT ONLY IN THE BROWSER, because this route is a
+   * public endpoint: the form's validation is a courtesy to the customer and
+   * this is the rule. See parseRequiredSerial in lib/warranty.js.
+   *
+   * The deployed Apps Script still treats the serial as optional and is NOT
+   * changed by this. That is the safe direction — the website refuses a
+   * subset of what the Sheet would accept, so nothing gets past here that
+   * fails there.
    */
-  const serial = parseOptionalSerial(body.serialNumber);
+  const serial = parseRequiredSerial(body.serialNumber);
   const serialNumber = serial.value ?? '';
 
   // The browser sends one so the Supabase row and the Sheet row match. A
