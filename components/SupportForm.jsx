@@ -5,7 +5,12 @@ import { useSearchParams } from 'next/navigation';
 import Magnetic from './Magnetic';
 import { isValidEmail, normalizePhone, submitSupportRequest } from '@/lib/web3forms';
 import { registerWarranty } from '@/lib/warranty-registration';
-import { SUPPORT_PURCHASE_SOURCES } from '@/lib/site-config';
+import {
+  SUPPORT,
+  SUPPORT_PURCHASE_SOURCES,
+  primarySupportPhone,
+  telHref,
+} from '@/lib/site-config';
 import {
   INVOICE_NO_HINT,
   INVOICE_NO_MAX,
@@ -38,6 +43,10 @@ import { ROUTES } from '@/lib/routes';
  *     and FOCUS MOVES to it, so a keyboard or screen-reader user is told what
  *     is wrong instead of being left at the submit button;
  *   - nothing the visitor typed is cleared, including after a failed send.
+ *
+ * A FAILED SEND IS NOT A FORM ERROR, and the summary says so differently:
+ * no field is marked, and the message hands over the customer care number
+ * instead of asking for a retry. See `sendFailed` below.
  *
  * The inline messages and the summary are both present deliberately. The
  * summary alone leaves a sighted user hunting; the inline messages alone are
@@ -199,7 +208,37 @@ export default function SupportForm({ kind = 'registration' }) {
   }));
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState('idle'); // idle | submitting | success | error
-  const [formError, setFormError] = useState('');
+  /**
+   * THE SEND ITSELF FAILED — as opposed to the form being wrong.
+   *
+   * Its own flag, and not a message string, because the two kinds of bad
+   * news say completely different things to the person reading them. A
+   * field error is "fix this and try again"; this is "there is nothing left
+   * for you to fix, here is a human who can finish it for you".
+   *
+   * IT REPLACES A `formError` STRING that held whatever the submit path
+   * threw. Every one of those messages was some phrasing of "Please try
+   * again" — "Could not save your registration. Please try again.",
+   * "Something went wrong. Please try again." — chosen by a layer that
+   * cannot know whether trying again would help. None of them survives to
+   * the screen now; they go to the console instead, where the person who
+   * can act on them is.
+   *
+   * EVERY failure after validation passes sets this, whatever the cause:
+   * the Apps Script refusing the row, the route 502ing, the network
+   * dropping, Web3Forms rejecting a claim. A customer cannot act on the
+   * difference between those, and telling them to try again when the server
+   * will refuse the next attempt too is the one outcome that loses the
+   * registration altogether.
+   *
+   * IT IS LOAD-BEARING RIGHT NOW. The deployed Apps Script is an older
+   * version than Code.gs in this repository (see CLAUDE.md): short invoice
+   * numbers and the `Authorised dealer / store` and `Other seller` purchase
+   * sources are accepted by this form and refused by the Sheet. Those
+   * customers reach this message, and it is the only way they get
+   * registered until the script is redeployed.
+   */
+  const [sendFailed, setSendFailed] = useState(false);
   // What a registration actually achieved: which of the two destinations
   // took it, and whether the person was signed in. Drives the success copy,
   // because "saved to your account" and "saved for our support team" are
@@ -259,7 +298,7 @@ export default function SupportForm({ kind = 'registration' }) {
 
     const next = validate();
     setErrors(next);
-    setFormError('');
+    setSendFailed(false);
 
     if (Object.keys(next).length > 0) {
       setStatus('error');
@@ -301,7 +340,16 @@ export default function SupportForm({ kind = 'registration' }) {
       setStatus('success');
     } catch (err) {
       setStatus('error');
-      setFormError(err?.message || 'Something went wrong. Please try again.');
+      // The cause goes to the console, where a developer can read it, and
+      // NOT into the summary: every message the submit path throws is some
+      // phrasing of "try again", which is advice this customer cannot use.
+      // What they see instead is the phone number — see `sendFailed`.
+      // eslint-disable-next-line no-console
+      console.error(
+        `[BluNeuron] ${kind} submit failed —`,
+        err?.message ?? 'unknown error'
+      );
+      setSendFailed(true);
       requestAnimationFrame(() => summaryRef.current?.focus());
     }
   };
@@ -361,7 +409,18 @@ export default function SupportForm({ kind = 'registration' }) {
   }
 
   const fieldErrors = Object.keys(LABELS).filter((key) => errors[key]);
-  const showSummary = fieldErrors.length > 0 || Boolean(formError);
+  const showSummary = fieldErrors.length > 0 || sendFailed;
+
+  /**
+   * The number the fallback sends people to, read from site-config rather
+   * than typed here — so it cannot drift from the one every other surface
+   * publishes, and so withdrawing it withdraws it from here too.
+   * `primarySupportPhone()` already drops a [TBD] or masked row, which is
+   * why `telHref` below cannot come back null. When there is no number at
+   * all the message falls back to the support inbox: a dead end with no
+   * channel in it would be worse than the "try again" it replaced.
+   */
+  const carePhone = primarySupportPhone();
 
   /** The props every control shares. Spread FIRST, so a caller can extend. */
   const inputProps = (name, extraClass = '') => ({
@@ -411,9 +470,39 @@ export default function SupportForm({ kind = 'registration' }) {
           tabIndex={-1}
           className="mb-6 rounded-2xl border border-red-400/30 bg-red-400/10 p-4 outline-none focus-visible:ring-2 focus-visible:ring-red-400/60"
         >
-          <p className="text-sm font-semibold text-red-300">
-            {formError || 'There is a problem with this form.'}
-          </p>
+          {/* Two different kinds of bad news, and only one of them is
+              something the customer can act on in the form. */}
+          {sendFailed ? (
+            <p className="text-sm font-semibold text-red-300">
+              {carePhone ? (
+                <>
+                  We couldn&apos;t save this right now. Please call or WhatsApp us on{' '}
+                  <a href={telHref(carePhone.number)} className="underline underline-offset-2">
+                    {carePhone.number}
+                  </a>{' '}
+                  and we&apos;ll register it for you.
+                </>
+              ) : (
+                <>
+                  We couldn&apos;t save this right now. Please email us at{' '}
+                  <a
+                    href={`mailto:${SUPPORT.email}`}
+                    className="underline underline-offset-2"
+                  >
+                    {SUPPORT.email}
+                  </a>{' '}
+                  and we&apos;ll register it for you.
+                </>
+              )}
+            </p>
+          ) : (
+            <p className="text-sm font-semibold text-red-300">
+              There is a problem with this form.
+            </p>
+          )}
+          {/* Nothing the visitor typed is cleared by any of this — the form
+              below still holds it, so a phone call can read it back or a
+              retry costs one click. */}
           {fieldErrors.length > 0 && (
             <ul className="mt-2 space-y-1 text-sm text-red-200/80">
               {fieldErrors.map((key) => (
