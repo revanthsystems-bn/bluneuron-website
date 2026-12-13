@@ -8,12 +8,41 @@ this before believing any sentence elsewhere in this file that says the live
 site runs on Vercel — several do, they describe how it used to be, and they
 are being corrected section by section rather than all at once.
 
-**What is live right now: AN INVOICE NUMBER OF ANY LENGTH, and a failed
-submit that hands over the phone number.** Worker version
-`96f84e0b-339f-4040-ae8f-e01c077a474e`, deployed 13 December 2026 from the
-`invoice-any-length` branch (the version itself was created
-`2026-12-13T05:18Z`; `npx wrangler deployments list` is the authority on
-both). It carries everything `3e57b126` did, plus two changes:
+**What is live right now: THE SERIAL NUMBER IS REQUIRED on both warranty
+forms.** Worker version `fd2fcb3f-7eb8-4e83-bdd9-f834376983f7`, deployed 13
+December 2026 from the `serial-required` branch (the version itself was
+created `2026-12-13T10:04Z`; `npx wrangler deployments list` is the
+authority on both). It carries everything `96f84e0b` did, plus one change:
+
+- **THE SERIAL NUMBER IS REQUIRED, AND CHECK-LETTERED.** Label "Serial
+  number" with the required asterisk, no "(optional)", hint "Printed on the
+  sticker under the projector and on the box, e.g. IRZT6YA596W.". The rule
+  is `parseRequiredSerial` in `lib/warranty.js`, which calls the Club's
+  `parseSerial` (`lib/club-serial.js`) — one algorithm, so the warranty
+  forms and the Club door cannot disagree about what a serial is. Two
+  sentences, because there are two failures: "Enter the serial number from
+  the sticker on your projector." for a blank and "That serial number
+  doesn't look right — check the sticker and try again." for one that fails
+  the check letter. Input is upper-cased and stripped of spaces and dashes
+  as it is typed. **Enforced in `app/api/warranty-registration` and
+  `app/api/warranty-claim` as well**, not only in the browser: both are
+  public endpoints and both 400 a missing or failing serial before
+  forwarding anything.
+
+  **`Code.gs` IS NOT CHANGED BY THIS, DELIBERATELY.** The deployed script
+  treats the serial as optional and holds one that IS given to the same
+  check letter, so the website is strictly the stricter of the two and
+  nothing gets past it that the Sheet would refuse.
+  `scripts/test-warranty-serial.mjs` asserts that as a rule rather than an
+  omission — `Code.gs` acquiring a required-serial flag fails the suite.
+
+  **WHAT IT COSTS:** units sold before the carton labels existed have no
+  printed serial, and their owners can no longer register on the website at
+  all. That is the case the field was made optional for on 27 October. What
+  they have is the care number the form offers on a failed submit, and the
+  FAQ answer that used to call the serial optional now says the same.
+
+Everything `96f84e0b` carried is still live and unchanged:
 
 - **AN INVOICE NUMBER IS ANY LENGTH FROM 1 TO 40**, and may contain spaces
   and `#`. The floor used to be four characters, which refused a dealer's
@@ -35,25 +64,17 @@ both). It carries everything `3e57b126` did, plus two changes:
   will refuse the next attempt for the same reason. The cause goes to
   `console.error` instead. Nothing the customer typed is cleared.
 
-**⚠ THE APPS SCRIPT BEHIND IT IS NOT YET REDEPLOYED, AND THAT IS WHY THE
-SECOND CHANGE EXISTS.** `Code.gs` on `invoice-any-length` is the corrected
-script; the deployed Web App is an older version. Until somebody redeploys
-it, two kinds of registration are accepted by the website and refused by
-the Sheet, and both land on the fallback message rather than succeeding:
+**THE APPS SCRIPT IS UP TO DATE.** It was redeployed by hand on 13 December
+2026, so the deployed Web App now matches `Code.gs` in this repository: the
+1-to-40 invoice rule and all four purchase sources, `Authorised dealer /
+store` and `Other seller` included. The window in which the website accepted
+registrations the Sheet refused is closed. Redeploying it is still Deploy →
+Manage deployments → ✏️ Edit → Version: New version → Deploy, and still
+NEVER "New deployment" — that mints a new `/exec` URL and the site keeps
+posting at the old one. `Code.gs - for Yashwanth.txt` and
+`How to update.txt` on the Desktop carry the file and those steps.
 
-- an invoice number of **1 to 3 characters** — exactly the dealer bills the
-  change was made for;
-- the **`Authorised dealer / store`** and **`Other seller`** purchase
-  sources, which the deployed `PURCHASE_SOURCES` does not contain and which
-  502.
-
-Fixing it is a redeploy of the Apps Script, not an edit here: Deploy →
-Manage deployments → ✏️ Edit → Version: New version → Deploy. NEVER "New
-deployment" — that mints a new `/exec` URL and the site keeps posting at the
-old one. A copy of the file to paste, with those steps beside it, is on the
-Desktop as `Code.gs - for Yashwanth.txt` and `How to update.txt`.
-
-Everything `3e57b126` carried is still live and unchanged:
+And everything `3e57b126` carried before that:
 
 - **THE PHONE HERO LEADS WITH THE PRODUCT.** Below 1024px the order is
   eyebrow, wordmark, headline, the product card, the stats, then the two buy
@@ -74,17 +95,21 @@ And everything `b04019c6` carried before that:
 
 - **`AMAZON.live = true`, ASIN `B0HPL9PKP9`** — it replaces `B0HPG9T21G`,
   which was never public. A second buy button on every buy surface, and
-  every "where to buy" sentence naming both sellers.
+  every "where to buy" sentence naming both sellers. **The listing was
+  confirmed public on 1 December 2026** by a person opening it logged out;
+  it shipped on 27 November unverified and was the one outstanding
+  precondition on this site for four days.
 - **A hero with both store buttons** — Flipkart primary, Amazon secondary,
   stacked full width on phones — and "See specs" below them as a text link.
 - **A masthead "Buy now" pill**, one size on every device.
 - Everything `094f0de3` carried before that: the Google Ads conversion ID on
   the GA4 tag, and the customer care number +91 91509 94099.
 
-**THE HERO DID NOT CHANGE AT ALL UNDER `96f84e0b`** — nothing outside
-`components/SupportForm.jsx` and the invoice rule it reads was touched, and
-`/` is still prerendered. What follows is the measurement that was taken
-before `3e57b126` shipped and still describes the hero that is live.
+**THE HERO HAS NOT CHANGED SINCE `3e57b126`** — neither `96f84e0b` nor
+`fd2fcb3f` touched anything outside the warranty forms, the rules they read
+and the two API routes behind them, and `/` is still prerendered. What
+follows is the measurement taken before `3e57b126` shipped, and it still
+describes the hero that is live.
 
 **THE LAPTOP AND DESKTOP HERO DID NOT CHANGE**, and that was measured rather
 than asserted before the deploy: at 1440x900 the eyebrow, wordmark,
@@ -94,62 +119,67 @@ layout added is an `order` an `lg:` variant cancels, a margin whose `lg:`
 variant restates the shipped value, or a hook with no rule outside one
 `max-width: 1023px` block in app/globals.css.
 
-Verified against the live domain after the `96f84e0b` deploy, not just the
+Verified against the live domain after the `fd2fcb3f` deploy, not just the
 preview: `npm run test:amazon -- --rendered https://www.bluneuron.com`
 passing 37 assertions including Part C over all 19 routes, `206 Partial
-Content` still answered for both hero video files, and the registration
-form driven in a real browser on www.bluneuron.com — the hint, the
-placeholder and `maxlength=40` as this file describes them, `1` accepted,
-and the fallback message with its `tel:` link rendered — with
-`/api/warranty-registration` intercepted in the browser so **no test row
-ever reached the live Sheet**. That interception is how the failure path is
-observable at all; do not verify it by letting a real submit through.
+Content` still answered for both hero video files, and BOTH warranty forms
+driven in a real browser on www.bluneuron.com — 30 assertions covering the
+label with no "(optional)", `aria-required`, the hint and the placeholder,
+a blank refused as missing, `IRZT6YA596X` refused as invalid, a lower-case
+spaced serial normalised in the field, and `IRZT6YA596W` getting past the
+form.
 
-On the preview before that, the same drive over three failure shapes (a 502
-from the route, an aborted request, and a claim with Web3Forms blocked),
-40 assertions, plus a check that a plain validation failure still renders
-"There is a problem with this form." above the linked field list. At source
-level: test:invoice 33, test:codegs 62, test:club-serial 47,
-check:production, validate:seo, and a clean build with every route still
-prerendered.
+**NO TEST ROW EVER REACHED THE LIVE SHEET**, and that is a property of how
+it was verified rather than luck: `/api/warranty-**` and `api.web3forms.com`
+were intercepted in the browser, so even the accepted case ends at the
+care-number fallback instead of writing. The routes' own enforcement was
+proved separately, by POSTing seven bodies to the PREVIEW that are each
+missing or failing the serial — every one 400s before the route forwards
+anything, so none could reach the Sheet either. **Do not verify any of this
+by letting a real submit through.**
+
+At source level: test:serial 40 (new), test:invoice 33, test:codegs 62,
+test:club-serial 47, test:amazon 32, check:production, validate:seo, and a
+clean build with every route still prerendered.
 
 **THE ROLLBACK TARGET IS THE PREVIOUS DEPLOY:**
 
 ```bash
-npx wrangler rollback 3e57b126-6d25-4049-81bf-af84f94affbb
+npx wrangler rollback 96f84e0b-339f-4040-ae8f-e01c077a474e
 ```
 
-That returns the site to 1 December — the four-character invoice floor back
-in place, and a failed submit telling people to try again — with the phone
-hero, Amazon, the Ads tag and the 94099 number all still on. Reach for it
-if the invoice rule or the fallback message turns out wrong on a real
-device. **It does not fix the Apps Script**, and it makes the dealer/other-
-seller 502 worse rather than better: those customers would be back to
-"Please try again" with no number to call.
+That makes the serial OPTIONAL again on both forms, and changes nothing
+else — the invoice rule, the care-number fallback, the phone hero, Amazon,
+the Ads tag and the 94099 number are all in `96f84e0b` already.
 
-`b04019c6-1417-4680-b308-b5dc9d6ca312` is two versions back and is the hero
+Reach for it if requiring the serial turns out to be refusing real
+customers in numbers. That is the one risk this change carries and the one
+thing nobody can measure from here: units sold before the carton labels
+existed have no serial to type, and their owners now cannot register on the
+website at all. The signal is calls to the care number from people who
+cannot get past the form.
+
+`3e57b126-6d25-4049-81bf-af84f94affbb` is two versions back and takes the
+invoice rule and the fallback message with it.
+`b04019c6-1417-4680-b308-b5dc9d6ca312` is three back and is the hero
 rollback — the card under the copy on a phone, no tick lines under the
-price. Nothing outstanding points at it; it is listed because the phone
-hero has still only been measured, not used by a stranger on their own
-handset.
+price. Nothing outstanding points at either.
 
-`094f0de3-6ff3-46a7-9749-c5a14e138649` is still the FLIPKART-ONLY
-version and is still the one to roll back to if **the Amazon listing turns
-out not to be public** — that is the one precondition nobody could verify
-from here. `curl` gets a captcha from Amazon, so the check is a person
-opening <https://www.amazon.in/dp/B0HPL9PKP9> in a private window; the block
-comment on `AMAZON` in `lib/site-config.js` says the same thing and says
-why. The Amazon buttons are in front of customers on every page, the hero
-included, until that is confirmed or rolled back. Two different failures,
-two different targets: a broken phone hero goes back one version, an Amazon
-listing that is not public goes back three.
+`094f0de3-6ff3-46a7-9749-c5a14e138649` IS NO LONGER AN OUTSTANDING ROLLBACK
+TARGET, and this file said for weeks that it was. It is the Flipkart-only
+version, kept in reach while nobody had confirmed that ASIN `B0HPL9PKP9`
+was public to a logged-out customer — `curl` gets a captcha from Amazon, so
+the check could only ever be a person opening
+<https://www.amazon.in/dp/B0HPL9PKP9> in a private window. That was done on
+1 December 2026 and the listing is public. The version stays listed as
+history, not as a plan.
 
-`invoice-any-length` was fast-forwarded into both `cloudflare` and `main`
+`serial-required` was fast-forwarded into both `cloudflare` and `main`
 AFTER the deploy, on an explicit instruction — so all three branches carry
-the live code and all three are pushed to `origin`. `hero-mobile-b` was
-handled the same way on 1 December. The deploy itself is authorised
-separately, as "approve live", and that phrase moves nothing into either
-branch.
+the live code and all three are pushed to `origin`. `invoice-any-length`
+and `hero-mobile-b` were handled the same way, on 13 December and 1
+December. The deploy itself is authorised separately, as "approve live",
+and that phrase moves nothing into either branch.
 
 **Flipkart stays the first and primary button, deliberately.** The order is
 `MARKETPLACES` in `lib/site-config.js`, and it is the render order every buy
@@ -197,7 +227,7 @@ on 27 November without that check and is still unconfirmed; the rollback
 target for it is `094f0de3`, above. The block comment on `AMAZON` says the
 same thing and says why.
 
-IT WAS PROMOTED, NOT REBUILT — `96f84e0b` as well as the three before it.
+IT WAS PROMOTED, NOT REBUILT — `fd2fcb3f` as well as the four before it.
 `wrangler versions upload` put the version up as a preview, it was verified
 there, and `wrangler versions deploy <id>@100` then sent production traffic
 to those exact bytes. That is worth preferring over `wrangler deploy`
@@ -233,16 +263,16 @@ believe the latter.
   the live site immediately — treat it as shipping, and confirm before
   running it. `npx wrangler deployments list` shows what is actually out
   there.
-- **One thing is live and broken, and it is not in this repository.** The
-  Google Apps Script behind warranty registration is an older version than
-  `Code.gs` here: it refuses the `Authorised dealer / store` and `Other
-  seller` purchase sources with a 502, and it refuses an invoice number
-  shorter than four characters. `Code.gs` here has all four sources and the
-  1-to-40 rule, and `npm run test:codegs` and `npm run test:invoice` pass
-  against it. Fixing it means redeploying the Apps Script (Deploy → Manage
-  deployments → edit → Version: New version), not editing this repo — see
-  the warning in *What is live, and where* for what those customers see in
-  the meantime.
+- **The Google Apps Script is up to date, and it is still the one thing
+  here that deploys by hand.** It was an older version than `Code.gs` for
+  weeks — refusing the `Authorised dealer / store` and `Other seller`
+  purchase sources with a 502, and refusing an invoice number shorter than
+  four characters — and it was redeployed on 13 December 2026, so it now
+  matches this repository. Nothing in a `wrangler deploy` touches it:
+  changing it means Deploy → Manage deployments → edit → Version: New
+  version in the Apps Script editor, never an edit here. `npm run
+  test:codegs` and `npm run test:invoice` check what `Code.gs` SAYS; only a
+  person can check what is deployed.
 
 ## Building locally on this machine
 
@@ -643,9 +673,10 @@ exception: it read `searchParams` for the `?hero=` override, and a
 request-time API opts the whole route into dynamic rendering. That prop is
 gone with the hero rework, and the build confirms it — `┌ ○ /` in the route
 table, `○` being Static. Every route in the app is prerendered at build time
-as of `b04019c6`, and still is under `96f84e0b` — the phone layout is CSS
-and `order`, and the invoice and fallback changes are client state inside
-an already-client component; neither adds a request-time API. Nothing needs configuring either
+as of `b04019c6`, and still is under `fd2fcb3f` — the phone layout is CSS
+and `order`, and the invoice, fallback and required-serial changes are
+validation and client state inside components and routes that were already
+client or already dynamic; none of them adds a request-time API to a page. Nothing needs configuring either
 way, but it changes what
 a stale page would mean: an SSR `/` could not serve a stale copy, and a
 prerendered one can.
