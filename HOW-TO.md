@@ -273,20 +273,45 @@ exactly once, and every page reads it from there.
 3. That is the only place. The footer, the support page, the warranty pages
    and the "call us" links all read it from here.
 
-### C-ii. The price
+### C-ii. The price — THERE ARE TWO OF THEM NOW
 
-1. Same file, search for `priceInr` (around line 571).
-
-2. Change the number. **No commas, no rupee sign, no decimals** — just the
-   digits:
+1. Same file, search for `DIRECT_PRICE_INR`. You will find both prices
+   together:
 
    ```js
-   priceInr: 13999,
+   export const DIRECT_PRICE_INR = 13999;
+   export const MARKETPLACE_PRICE_INR = 16999;
    ```
 
-3. This is the price the site *quotes*. Flipkart sets what the customer
-   actually pays, and the site already says so in a line under the price.
-   You do not need to change that line.
+2. Change whichever one moved. **No commas, no rupee sign, no decimals** —
+   just the digits.
+
+   | Change this | When |
+   | --- | --- |
+   | `DIRECT_PRICE_INR` | what we charge when somebody orders through the request form on this site |
+   | `MARKETPLACE_PRICE_INR` | what the Flipkart and Amazon listings charge |
+
+3. **Do not change anything else.** The "Save ₹3,000" line is worked out from
+   the two numbers, so it follows on its own — if you type a saving in by
+   hand somewhere it will eventually disagree with the prices beside it. The
+   struck-through figure on the blue card, the price on each store button and
+   the figures in the page titles are all read from these two constants.
+
+4. The rule the site is built around: **₹13,999 appears only inside the
+   direct offer, and anywhere Flipkart or Amazon is named the price is
+   ₹16,999.** Somebody who reads the lower price next to a Flipkart button,
+   clicks it and is charged the higher one has been misled by us. If you ever
+   need to check this held, run:
+
+   ```bash
+   npm run test:amazon -- --rendered http://127.0.0.1:3000
+   ```
+
+   Part D of that suite reads both constants and checks every buy surface.
+
+5. The marketplace figure can still be out of date — Flipkart and Amazon set
+   their own prices and run their own offers — and the site already says so
+   in a line under the buttons. You do not need to change that line.
 
 ### C-iii. The Flipkart listing link
 
@@ -439,5 +464,6 @@ takes about ten seconds and does not need a build.
 | The hero photo | *(use the command)* | `lib/hero-image.js` |
 | Amazon on/off | `lib/site-config.js` | `export const AMAZON` |
 | Phone number | `lib/site-config.js` | `CUSTOMER_CARE_PHONE` |
-| Price | `lib/site-config.js` | `priceInr` |
+| Price (direct) | `lib/site-config.js` | `DIRECT_PRICE_INR` |
+| Price (Flipkart/Amazon) | `lib/site-config.js` | `MARKETPLACE_PRICE_INR` |
 | Flipkart link | `lib/site-config.js` | `flipkartUrl` |
