@@ -1,16 +1,16 @@
 'use client';
 
-import { useBuySheet } from './BuyProvider';
+import { useRequestFlow } from './BuyProvider';
 import { DIRECT_OFFER } from '@/lib/site-config';
 
 /**
  * The one affordance that opens the request flow.
  *
- * The direct sibling of components/buy/BuyButton — same element choice, same
- * `aria-haspopup`, same composed `onClick` — and separate from it because the
- * two open different dialogs. BuyButton opens "choose where to buy";
- * this opens the three-step request. Folding them into one component with a
- * `which` prop would make every call site read as a question.
+ * It is the only buy affordance on the site now. There used to be a sibling,
+ * `BuyButton`, which opened a "choose where to buy" sheet; both are deleted,
+ * because every surface either carries the whole buy card inline
+ * (components/buy/BuyOptions) or comes straight here. See the note in
+ * components/buy/BuyProvider.
  *
  * A <button>, not a link: it opens a dialog on this page rather than
  * navigating. `aria-haspopup="dialog"` says so before the press happens.
@@ -27,14 +27,13 @@ export default function RequestButton({
   onClick,
   ...rest
 }) {
-  const { openRequestFlow } = useBuySheet();
+  const { openRequestFlow } = useRequestFlow();
 
   /*
-   * `onClick` is COMPOSED, never spread — the same rule and the same reason
-   * as BuyButton: with `{...rest}` landing after our own handler, a call
-   * site's handler would silently replace it and the button would close the
-   * mobile menu and open nothing. Caller first, so the menu is already
-   * closing as the dialog arrives.
+   * `onClick` is COMPOSED, never spread. With `{...rest}` landing after our
+   * own handler, a call site's handler would silently replace it and the
+   * button would close the mobile menu and open nothing. Caller first, so
+   * the menu is already closing as the dialog arrives.
    */
   const handleClick = (event) => {
     onClick?.(event);

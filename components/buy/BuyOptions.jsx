@@ -13,13 +13,13 @@ import {
 /**
  * THE BUY CARD'S TWO OPTIONS, in one component, used by all five surfaces.
  *
- * The homepage buy card (components/BuySection), /shop/iriz, /where-to-buy
- * and the buy sheet (components/buy/BuySheet) all render exactly this block.
- * One copy, because the thing it is easiest to get wrong is also the thing
- * that matters most here: which price sits next to which button. Five
- * hand-written copies of "₹13,999 in the blue box, ₹16,999 on the store
- * buttons" is five chances to put ₹13,999 next to Flipkart, and a visitor who
- * clicks that and is charged ₹16,999 has been misled by us.
+ * The homepage buy card (components/BuySection), /shop/iriz and
+ * /where-to-buy all render exactly this block. One copy, because the thing
+ * it is easiest to get wrong is also the thing that matters most here: which
+ * price sits next to which button. Three hand-written copies of "₹13,999 in
+ * the blue box, ₹16,999 on the store buttons" is three chances to put
+ * ₹13,999 next to Flipkart, and a visitor who clicks that and is charged
+ * ₹16,999 has been misled by us.
  *
  * ---------------------------------------------------------------------------
  * THE ORDER IS THE ARGUMENT

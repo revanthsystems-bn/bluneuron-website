@@ -82,8 +82,32 @@ And everything `3e57b126` carried before that:
   on one column the whole text block laid out above it: at 375x667 its top
   edge was at y=651 on a 667px screen. It is at y=253 now, and the eyebrow,
   wordmark, headline, card, stats and BOTH buy buttons are all above the
-  fold — with 36px to spare at 375x667 and 17px at 360x640, the shortest
-  screen this has to clear.
+  fold.
+
+  **THE FOLD FIGURES, RE-MEASURED 15 DECEMBER 2026, AND WHAT THEY ACTUALLY
+  COUNT.** This file used to say "36px to spare at 375x667 and 17px at
+  360x640" with nothing saying what was being measured. Both numbers are
+  correct and both are BUTTONS ONLY — the bottom of the lowest buy button.
+  The "See specs" link sits below them and is NOT on the first screen at
+  either size. Measured against the live domain in Chromium at exact
+  viewport sizes, no browser chrome:
+
+  | | buttons only | including "See specs" |
+  | --- | --- | --- |
+  | 320x568 | -61px | -119px |
+  | 360x640 | **+17px** | **-41px** |
+  | 375x667 | **+36px** | **-22px** |
+  | 390x844 | +205px | +147px |
+
+  So the claim this file is entitled to make is the narrow one: the buy
+  buttons clear the fold at 360x640 and above. It is not entitled to say the
+  first screen is complete, and 320x568 — an iPhone SE 1st gen, 72px shorter
+  than the stated floor — has never cleared it under either measure.
+
+  **WHICH NUMBER TO QUOTE IN FUTURE: the right-hand column.** A visitor does
+  not see a button boundary, they see where the page runs out; a figure that
+  stops at the last button will keep reporting headroom that is not there.
+  Re-measure both and write down which is which.
 - **THREE TICK LINES UNDER THE PRICE** on the buy card, at every width:
   the warranty period, who delivers, and where support answers with the
   care number as a `tel:` link. All three are read from
@@ -203,8 +227,12 @@ since `b04019c6`, and the detail behind the summary above:
   Flipkart" primary, "Buy on Amazon" secondary — instead of just the first.
   **Stacked full width, one per row, below `lg`**; side by side from 1024px.
   52px tall, 16px label, at every width. "See specs" moved below them and is
-  a text link now, not a third pill. Measured: both buttons sit above the
-  fold at 375x667, 360x640 and 390x844, with no horizontal scroll at 320.
+  a text link now, not a third pill. Measured 15 December 2026: both buttons
+  sit above the fold at 375x667 (+36px), 360x640 (+17px) and 390x844
+  (+205px), and NOT at 320x568 (-61px); the "See specs" link below them is
+  below the fold at every size except 390x844. No horizontal scroll at 320.
+  The full table, and the note on which figure to quote, is under **THE
+  PHONE HERO LEADS WITH THE PRODUCT** above.
 
   THE BREAKPOINT MOVED FROM `sm` TO `lg` with `3e57b126` — everything under
   1024px is the stacked one-column hero now, so a 768px tablet gets the

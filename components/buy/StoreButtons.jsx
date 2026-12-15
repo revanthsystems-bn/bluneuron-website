@@ -9,9 +9,10 @@ import { MARKETPLACE_PRICE_INR, formatInr } from '@/lib/site-config';
 /**
  * The two store buttons, and the one rule about them.
  *
- * Shared by the buy sheet (components/buy/BuySheet) and the inline
- * marketplace row (components/MarketplaceButtons) so that BOTH obey the
- * same rule and there is one place to check it:
+ * Shared by the buy card (components/buy/BuyOptions, on #buy, /shop/iriz
+ * and /where-to-buy) and the "Available on" row in
+ * components/ComparisonTable, so that every one of them obeys the same rule
+ * and there is one place to check it:
  *
  *   A URL still carrying the PLACEHOLDER marker never reaches the DOM as an
  *   href. The button looks identical — the live state is what ships, so it

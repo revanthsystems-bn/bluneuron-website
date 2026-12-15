@@ -249,8 +249,9 @@ export default function Header({ overlay = false, heroTheme = 'dark' }) {
        * "Request" would read as a demo enquiry, which is a different and much
        * colder intent.
        *
-       * The marketplaces remain reachable from every buy card on the site,
-       * and components/buy/BuySheet is still mounted site-wide — see
+       * The marketplaces remain reachable from every buy card on the site
+       * (components/buy/BuyOptions), which is where they are priced. The
+       * old "choose where to buy" sheet is deleted — see the note in
        * components/buy/BuyProvider.
        *
        * RequestButton carries the aria-haspopup that says a dialog is coming,

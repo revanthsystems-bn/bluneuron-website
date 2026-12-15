@@ -50,10 +50,10 @@ import {
 /**
  * THE DIRECT-ORDER REQUEST — three steps, one row in the Sheet.
  *
- * A bottom sheet under `sm` and a centred modal above it, the same two shapes
- * components/buy/BuySheet has and built on the same `useDialogBehaviour` hook,
- * so focus trapping, Escape, scroll locking and focus restoration behave
- * identically across both dialogs rather than being solved twice.
+ * A bottom sheet under `sm` and a centred modal above it, built on the
+ * shared `useDialogBehaviour` hook so focus trapping, Escape, scroll locking
+ * and focus restoration are solved once for every dialog on the site rather
+ * than re-implemented here.
  *
  * ===========================================================================
  * WHAT THIS IS NOT
@@ -291,10 +291,12 @@ export default function RequestSheet({ open, onClose }) {
             exit={{ opacity: 0, y: 24 }}
             transition={{ type: 'spring', stiffness: 380, damping: 34 }}
             className={[
-              // CENTRED BY THE FLEX PARENT, never by a transform utility —
-              // framer-motion writes `y` as an inline transform and it beats a
-              // class every time. The same note is on BuySheet, where the bug
-              // was found.
+              // CENTRED BY THE FLEX PARENT, never by a transform utility.
+              // `sm:-translate-y-1/2` is the obvious way to centre this and it
+              // silently does nothing: framer-motion writes the `y` animation
+              // above as an inline `transform`, which beats a class every
+              // time, and the dialog sits half a panel too low. The parent's
+              // `items-center` owns position; the spring owns transform.
               'relative w-full border-t border-border bg-black-surface',
               'rounded-t-sheet px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 shadow-[0_-16px_48px_-12px_rgba(0,0,0,0.8)]',
               'sm:max-w-[28rem] sm:rounded-3xl sm:border sm:p-6 sm:shadow-[0_32px_64px_-24px_rgba(0,0,0,0.9)]',

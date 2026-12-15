@@ -163,7 +163,7 @@ function CartDrawerPanel() {
                       style={productPlate()}
                     >
                       {/* CONTAIN, NOT COVER — the same fix components/buy/
-                          BuySheet already carries, applied to the other two
+                          the request dialog already carries, applied to the other two
                           callers it named. PRODUCT.image is a 3:2 photograph
                           and this tile is 1:1, so `object-cover` centre-
                           cropped roughly 30% of the product's width away and

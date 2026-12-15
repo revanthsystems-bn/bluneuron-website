@@ -19,11 +19,10 @@ import {
 import { ROUTES, routeRobots } from '@/lib/routes';
 import { pageMetadata, productJsonLd } from '@/lib/seo';
 import {
-  MARKETPLACE_PRICE_INR,
   WARRANTY,
-  formatInr,
+  directOfferLine,
+  directOfferShort,
   marketplacePriceCaveat,
-  sellersAnd,
 } from '@/lib/site-config';
 
 /**
@@ -97,26 +96,24 @@ export const metadata = {
     // pages competing for one phrase split their own authority and Google
     // picks whichever it likes — usually not the one with the buy button.
     /*
-     * THE PRICE IN THE TITLE AND DESCRIPTION IS THE MARKETPLACE ONE, and it
-     * is INTERPOLATED rather than typed — it used to be a literal "₹13,999"
-     * in both strings, which is the exact duplication that lets a price
-     * change ship to the page and not to the search result.
+     * BOTH PRICES, DIRECT FIRST, AND NEITHER IS TYPED.
      *
-     * WHY ₹16,999 AND NOT THE CHEAPER FIGURE. The sentence names the
-     * marketplaces ("on Amazon and Flipkart"), so the price in it is a claim
-     * about what those listings charge — and quoting ₹13,999 beside them
-     * would misstate both by ₹3,000 in the one place a shopper compares
-     * sellers before clicking. The direct price is real, lower, and
-     * deliberately not advertised here: it is only available by requesting a
-     * call on this site, so a search result promising it would send people to
-     * a marketplace expecting a price the marketplace does not honour.
+     * `directOfferShort()` and `directOfferLine()` build both figures from
+     * DIRECT_PRICE_INR and MARKETPLACE_PRICE_INR — see the long note on them
+     * in lib/site-config.js for why the cheaper number leads and what stops
+     * that being a bait-and-switch.
      *
-     * The structured data is unaffected either way — productJsonLd() emits no
-     * `offers` block at all; see the long note in lib/seo.js.
+     * NO "| BluNeuron" SUFFIX ON THIS ONE. Every other title on the site
+     * carries it, and here it would push the title to 76 characters — past
+     * the 70 that scripts/validate-seo.js warns at and well past the ~60
+     * Google actually renders, which would truncate the marketplace price
+     * out of the result and leave only ₹13,999 visible beside a product
+     * name. The brand is already in "BluNeuron IRIZ"; the suffix was the
+     * expendable half.
      */
-    title: `Buy BluNeuron IRIZ Mini Projector — ${formatInr(MARKETPLACE_PRICE_INR)} | BluNeuron`,
+    title: `Buy BluNeuron IRIZ — ${directOfferShort()}`,
     description:
-      `Buy the BluNeuron IRIZ mini projector: ${formatInr(MARKETPLACE_PRICE_INR)} inclusive of all taxes, ${WARRANTY.label} warranty, on ${sellersAnd()}. Native 1080p and true 500 ANSI lumens.`,
+      `Buy the BluNeuron IRIZ mini projector: ${directOfferLine()}. ${WARRANTY.label} warranty, native 1080p, true 500 ANSI lumens.`,
     path: ROUTES.product,
   }),
   robots: routeRobots(ROUTES.product),
@@ -275,9 +272,8 @@ export default function ProductPage() {
                   opening a dialog containing the same two choices would be one
                   more tap to reach what is already on screen.
 
-                  components/buy/BuySheet is still mounted site-wide by
-                  BuyProvider and still reached from everywhere else that asks
-                  the question without room to answer it. */}
+                  The sheet itself is deleted now, not merely unused — see the
+                  note in components/buy/BuyProvider. */}
 
               {/* THE WARRANTY BADGE. A real, sourced fact with a link to the
                   policy behind it — a badge that cannot be checked is
