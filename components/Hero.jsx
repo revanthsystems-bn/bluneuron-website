@@ -6,7 +6,7 @@ import { HERO, HERO_CHIPS, HERO_STATS } from '@/lib/iriz';
 // The hero photograph's own config — the file `npm run hero:image` rewrites.
 // See the WHERE TO CHANGE THE HERO IMAGE banner at the top of it.
 import { HERO_IMAGE } from '@/lib/hero-image';
-import { ROUTES } from '@/lib/routes';
+import { BUY_ANCHOR, ROUTES } from '@/lib/routes';
 import { SHOW_BUY } from '@/lib/site-config';
 
 /**
@@ -225,12 +225,13 @@ export default function Hero() {
             <span className="hero-shimmer">{taglineAccent}</span>
           </p>
 
-          {/* THE BUY ROW IS THE STORES, AND ONLY THE STORES.
-              components/hero/HeroBuyButton renders one button per listed
-              marketplace — "Buy on Flipkart" primary, "Buy on Amazon"
-              secondary. On a phone they are full width and `flex-wrap` puts
-              one per row; from `sm` they sit side by side at their label
-              widths. The geometry is all in that component.
+          {/* THE BUY ROW LEADS WITH THE DIRECT REQUEST.
+              components/hero/HeroBuyButton renders "Request at ₹13,999
+              (direct)" as the primary, then one secondary button per listed
+              marketplace. BELOW 1024px the store buttons are `hidden` and the
+              "Other stores" link under this row stands in for them — three
+              52px buttons do not fit on a 667px screen, and the full
+              measurement is in that component's header.
 
               `gap-2.5` is the 10px between the stacked buttons, and it now
               holds all the way to `lg:gap-3` rather than to `sm:gap-3`. The
@@ -244,19 +245,46 @@ export default function Hero() {
             {SHOW_BUY && <HeroBuyButton />}
           </div>
 
-          {/* "SEE SPECS" IS A TEXT LINK NOW, NOT A THIRD PILL.
-              Two store buttons and a third button do not fit on one row at
-              375px, and three pills of equal weight is three primary actions
-              — which is none. Demoting it keeps it on the first screen and
-              out of the buy decision. It keeps a 44px box because it is a
-              standalone link rather than one inside a sentence, so the WCAG
-              2.2 target-size exemption for inline links does not apply. */}
-          <Link
-            href={ROUTES.specs}
-            className="order-7 mt-3.5 inline-flex min-h-[44px] items-center justify-self-start text-sm font-medium text-white/70 underline decoration-white/25 underline-offset-4 transition-colors hover:text-white hover:decoration-white/60 lg:order-none lg:mt-4"
-          >
-            See specs
-          </Link>
+          {/* TWO TEXT LINKS, SHARING ONE ROW, AND THAT IS WHAT PAYS FOR THE
+              THIRD BUTTON.
+
+              "See specs" is a text link rather than a pill for the reason it
+              always was: three pills of equal weight is three primary actions,
+              which is none. "Other stores" joins it BELOW lg only, and is the
+              phone's route to the two marketplace buttons that
+              HeroBuyButton hides at that width — it scrolls to the buy card,
+              which carries both of them with ₹16,999 on each.
+
+              THEY SHARE A ROW SO THE COLLAPSE IS FREE. A second link on its
+              own line would cost another ~44px of the first screen, which is
+              exactly the budget the hidden store buttons released. Side by
+              side it costs nothing and the fold measurement is unchanged.
+
+              Both keep a 44px box: each is a standalone link rather than one
+              inside a sentence, so the WCAG 2.2 target-size exemption for
+              inline links does not apply.
+
+              A PLAIN <a>, NOT <Link>, for the anchor. It is a same-page
+              fragment, and next/link would hand it to the router for a
+              navigation that is really a scroll — `scroll-mt-20` on the
+              target section (components/BuySection) is what lands it clear of
+              the masthead. */}
+          <div className="order-7 mt-3.5 flex items-center gap-5 justify-self-start lg:order-none lg:mt-4">
+            {SHOW_BUY && (
+              <a
+                href={`#${BUY_ANCHOR}`}
+                className="inline-flex min-h-[44px] items-center text-sm font-medium text-white/70 underline decoration-white/25 underline-offset-4 transition-colors hover:text-white hover:decoration-white/60 lg:hidden"
+              >
+                Other stores
+              </a>
+            )}
+            <Link
+              href={ROUTES.specs}
+              className="inline-flex min-h-[44px] items-center text-sm font-medium text-white/70 underline decoration-white/25 underline-offset-4 transition-colors hover:text-white hover:decoration-white/60"
+            >
+              See specs
+            </Link>
+          </div>
 
           {/* A <dl>, because each one of these IS a term and its value. Four
               <p>s would read as eight unrelated fragments; this announces

@@ -607,10 +607,20 @@ export default function ComparisonTable({
               Available on
               <span aria-hidden="true" className="h-px w-10 bg-border-strong" />
             </h3>
+            {/* `withPrice`, so these say "Buy on Flipkart · ₹16,999".
+
+                This row carries no price of its own — the table's Price row is
+                gated on COMMERCE_ENABLED and renders nothing — so an unpriced
+                pair here is a buy affordance with no figure anywhere near it.
+                Since the homepage also offers ₹13,999 through the direct
+                request, a reader arriving at this row from above has that
+                number in their head, and these buttons must not inherit it.
+                Part D of scripts/test-amazon-switch.mjs found exactly that. */}
             <StoreButtons
               className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center"
               buttonClassName="w-full sm:w-auto"
               tones={['btn-primary', 'btn-secondary']}
+              withPrice
             />
             {/* MARKETPLACE.fulfilmentNote, not a sentence written here. The
                 buy card and /where-to-buy already state this and it must

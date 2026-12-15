@@ -1,6 +1,6 @@
 import PageShell from '@/components/PageShell';
 import Reveal from '@/components/Reveal';
-import BuyButton from '@/components/buy/BuyButton';
+import BuyOptions from '@/components/buy/BuyOptions';
 import AddToCart from '@/components/shop/AddToCart';
 import ProductGallery from '@/components/shop/ProductGallery';
 import ProductShowcase from '@/components/ProductShowcase';
@@ -19,7 +19,7 @@ import {
 import { ROUTES, routeRobots } from '@/lib/routes';
 import { pageMetadata, productJsonLd } from '@/lib/seo';
 import {
-  MARKETPLACE,
+  MARKETPLACE_PRICE_INR,
   WARRANTY,
   formatInr,
   marketplacePriceCaveat,
@@ -96,9 +96,27 @@ export const metadata = {
     // this is the transaction ("buy iriz projector", "iriz price"). Two
     // pages competing for one phrase split their own authority and Google
     // picks whichever it likes — usually not the one with the buy button.
-    title: 'Buy BluNeuron IRIZ Mini Projector — ₹13,999 | BluNeuron',
+    /*
+     * THE PRICE IN THE TITLE AND DESCRIPTION IS THE MARKETPLACE ONE, and it
+     * is INTERPOLATED rather than typed — it used to be a literal "₹13,999"
+     * in both strings, which is the exact duplication that lets a price
+     * change ship to the page and not to the search result.
+     *
+     * WHY ₹16,999 AND NOT THE CHEAPER FIGURE. The sentence names the
+     * marketplaces ("on Amazon and Flipkart"), so the price in it is a claim
+     * about what those listings charge — and quoting ₹13,999 beside them
+     * would misstate both by ₹3,000 in the one place a shopper compares
+     * sellers before clicking. The direct price is real, lower, and
+     * deliberately not advertised here: it is only available by requesting a
+     * call on this site, so a search result promising it would send people to
+     * a marketplace expecting a price the marketplace does not honour.
+     *
+     * The structured data is unaffected either way — productJsonLd() emits no
+     * `offers` block at all; see the long note in lib/seo.js.
+     */
+    title: `Buy BluNeuron IRIZ Mini Projector — ${formatInr(MARKETPLACE_PRICE_INR)} | BluNeuron`,
     description:
-      `Buy the BluNeuron IRIZ mini projector: ₹13,999 inclusive of all taxes, ${WARRANTY.label} warranty, on ${sellersAnd()}. Native 1080p and true 500 ANSI lumens.`,
+      `Buy the BluNeuron IRIZ mini projector: ${formatInr(MARKETPLACE_PRICE_INR)} inclusive of all taxes, ${WARRANTY.label} warranty, on ${sellersAnd()}. Native 1080p and true 500 ANSI lumens.`,
     path: ROUTES.product,
   }),
   robots: routeRobots(ROUTES.product),
@@ -206,18 +224,25 @@ export default function ProductPage() {
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-white/60 sm:text-base">{HERO.body}</p>
 
+              {/* THE TWO WAYS TO BUY. components/buy/BuyOptions carries both
+                  prices, each attached to the button that honours it — the
+                  blue direct-only panel at ₹13,999 with its request button,
+                  then the marketplace row at ₹16,999.
+
+                  THE SINGLE HEADLINE PRICE THAT USED TO BE HERE IS GONE, and
+                  this is the page it mattered most on: it is the one a buyer
+                  reads the price off before tapping Buy, so a figure that
+                  belongs to only one of two purchase paths is a figure that
+                  misquotes the other by ₹3,000.
+
+                  marketplacePriceCaveat() SURVIVES, below, and still says what
+                  it always said: the marketplaces set their own selling price
+                  and the listing's price is the one that applies. That note is
+                  now more load-bearing, not less — a festival discount can put
+                  a marketplace below the direct price for a week. */}
               <div className="mt-7 border-t border-border-subtle pt-7">
-                <p className="text-4xl font-bold tracking-tight text-white sm:text-5xl">
-                  {formatInr(MARKETPLACE.priceInr)}
-                </p>
-                <p className="mt-1.5 text-xs text-white/50">{MARKETPLACE.priceNote}</p>
-                {/* THE PRICE ABOVE IS NOT WHAT THE CUSTOMER PAYS, and this is
-                    the page where that matters most: it is the one a buyer
-                    reads the price off before tapping Buy. Flipkart sets the
-                    selling price on its own listing. The homepage and
-                    /where-to-buy already said so; this panel did not.
-                    See marketplacePriceCaveat() in lib/site-config.js. */}
-                <p className="mt-1 text-xs leading-relaxed text-white/55">
+                <BuyOptions />
+                <p className="mt-4 text-xs leading-relaxed text-white/55">
                   {marketplacePriceCaveat()}
                 </p>
               </div>
@@ -241,9 +266,18 @@ export default function ProductPage() {
                   note beside it. */}
               <AddToCart className="mt-7" idPrefix="pdp" />
 
-              <div className="mt-7">
-                <BuyButton className="btn-primary w-full justify-center" />
-              </div>
+              {/* THE "BUY" BUTTON THAT OPENED THE SHEET IS GONE FROM HERE.
+
+                  It existed to ask "where do you want to buy?" on a panel that
+                  could not show the answer. BuyOptions above IS that answer,
+                  inline and complete: the direct offer, its request button,
+                  and both marketplace buttons with their price. A third button
+                  opening a dialog containing the same two choices would be one
+                  more tap to reach what is already on screen.
+
+                  components/buy/BuySheet is still mounted site-wide by
+                  BuyProvider and still reached from everywhere else that asks
+                  the question without room to answer it. */}
 
               {/* THE WARRANTY BADGE. A real, sourced fact with a link to the
                   policy behind it — a badge that cannot be checked is

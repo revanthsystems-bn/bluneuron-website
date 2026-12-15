@@ -4,8 +4,10 @@ import { ROUTES, routeRobots } from '@/lib/routes';
 import { pageMetadata } from '@/lib/seo';
 import {
   COMPANY,
+  DIRECT_PRICE_INR,
   SUPPORT,
   WARRANTY,
+  formatInr,
   sellersAnd,
   sellersOr,
   sellersPossessive,
@@ -71,9 +73,28 @@ const SECTIONS = [
     note: 'These terms govern your use of this website and our support services. They are not a contract of sale — see the next section.',
   },
   {
-    heading: 'We do not sell on this website',
-    body: `The ${BRAND.fullName} is sold on ${sellersAnd()}. Your purchase contract, payment, invoicing, delivery and marketplace return rights are with the marketplace you bought from and are governed by their terms, not these. Nothing on this site is an offer to sell, and there is no checkout here to accept or decline an order.`,
-    note: `What we provide directly is the manufacturer's warranty on a genuine unit, and support for it — set out at ${ROUTES.warranty}. If we begin selling directly from this website in future, terms for direct sale will be published here before any order can be placed.`,
+    /*
+     * THE HEADING CHANGED WITH THE REQUEST FLOW, and the distinction it now
+     * has to carry is a legal one, not a marketing one.
+     *
+     * The site still has NO CHECKOUT. What it has is a form that asks us to
+     * telephone you — components/buy/RequestSheet, three steps, no payment
+     * field anywhere in it. So "nothing here is an offer to sell" is still
+     * exactly true: a request is an invitation to treat, the contract forms
+     * when we confirm it and you pay the link we send.
+     *
+     * The old wording ("We do not sell on this website", "there is no
+     * checkout here to accept or decline an order") would read as a denial
+     * that the request form exists, which it plainly does. Saying what the
+     * form is, and what it is not, is the honest version.
+     */
+    heading: 'How buying works',
+    body: [
+      `You can buy the ${BRAND.fullName} on ${sellersAnd()}, or you can ask us to sell it to you directly. If you buy on a marketplace, your purchase contract, payment, invoicing, delivery and marketplace return rights are with the marketplace you bought from and are governed by their terms, not these.`,
+      'If you use the request form on this site, you are asking us to contact you about an order — you are not placing one. There is no checkout and no payment on this website. We will telephone you to confirm what you want, tell you the price and delivery, and send a payment link separately. No contract of sale exists until we have confirmed your order and your payment has been received.',
+      'A request creates no obligation on either side. You are free not to proceed, and we may decline or be unable to fulfil a request — for example where we cannot deliver to your address, where stock has run out, or where a published price was wrong (see Errors and omissions, and Offers and the direct price, below).',
+    ],
+    note: `What we provide directly either way is the manufacturer's warranty on a genuine unit, and support for it — set out at ${ROUTES.warranty}. Where we sell to you directly, we invoice you ourselves and the sale is between you and ${COMPANY.legalName}.`,
   },
   {
     heading: 'Eligibility',
@@ -116,8 +137,35 @@ const SECTIONS = [
     note: `A dealer or distributor selling an IRIZ does so as an independent seller. They are not our agent, and nothing they say or promise binds us. Warranty terms are at ${ROUTES.warranty}.`,
   },
   {
+    /*
+     * TWO PRICES NOW, AND THEY ARE GOVERNED DIFFERENTLY — which is the whole
+     * reason this section was split in two.
+     *
+     * The MARKETPLACE price is not ours to set, so the paragraph about it is
+     * unchanged: whatever the listing says at the moment of ordering is what
+     * applies. The DIRECT price IS ours, and a price we set is a price we can
+     * be held to — so the section below says plainly how long it stands,
+     * which is "while it is shown here", and what happens when it changes.
+     *
+     * It deliberately does NOT promise to honour a price that was shown
+     * yesterday: the request flow puts hours or a day between the customer
+     * seeing a price and us confirming it, and a term that guaranteed the
+     * seen price indefinitely would be a term we could not keep through a
+     * component-cost move. What it DOES promise is that we tell them the
+     * price on the confirmation call before anything is payable — which is
+     * the protection that actually matters, and is what the flow does.
+     */
     heading: 'Prices shown on this site',
-    body: `Prices are shown in Indian Rupees (INR) and are inclusive of applicable taxes unless stated otherwise. Any price on this site is indicative and published for information only: ${sellersAnd()} ${sellersVerb('sets its', 'set their')} own prices and ${sellersVerb('runs its', 'run their')} own offers, so the price on the listing at the time you order is the price that applies, and it may differ from the one shown here.`,
+    body: `Prices are shown in Indian Rupees (INR) and are inclusive of applicable taxes unless stated otherwise. A marketplace price on this site is indicative and published for information only: ${sellersAnd()} ${sellersVerb('sets its', 'set their')} own prices and ${sellersVerb('runs its', 'run their')} own offers, so the price on the listing at the time you order is the price that applies, and it may differ from the one shown here.`,
+  },
+  {
+    heading: 'Offers and the direct price',
+    body: [
+      `The direct price of ${formatInr(DIRECT_PRICE_INR)} is available only on orders placed with us directly through the request form on this site, and only while that price is shown here. It is not available on ${sellersAnd()}, and ${sellersVerb('that marketplace is', 'those marketplaces are')} under no obligation to match it.`,
+      `We may change, suspend or withdraw the direct price at any time, and doing so does not affect an order we have already confirmed. Where a saving is shown against a marketplace price, that comparison is to the price published on this site at the time and not to any particular listing at any particular moment — ${sellersVerb('the marketplace runs its', 'the marketplaces run their')} own offers, and a marketplace price can fall below the direct price during one.`,
+      'If the direct price changes between your request and our call, we will tell you the current price on that call. Nothing is payable until you have been told the price that applies to your order and have agreed to it.',
+    ],
+    note: 'Direct orders are invoiced by us and carry the same warranty as a marketplace purchase. Delivery on a direct order is free within India.',
   },
   {
     heading: 'Cancellations, returns, refunds and warranty',

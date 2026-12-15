@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useCart } from '@/components/cart/CartContext';
-import { trackAddToCart } from '@/lib/shop-analytics';
+import RequestButton from '@/components/buy/RequestButton';
 import { BRAND } from '@/lib/iriz';
-import { MARKETPLACE, formatInr } from '@/lib/site-config';
+import { DIRECT_OFFER } from '@/lib/site-config';
 
 /**
  * The product page's sticky buy bar.
@@ -20,10 +19,31 @@ import { MARKETPLACE, formatInr } from '@/lib/site-config';
  *
  * DESKTOP TOO, not just mobile. The site's older StickyBuyBar is
  * `lg:hidden`, on the reasoning that the masthead already carries a buy CTA.
- * That holds on the homepage; it does not hold here, where the page is long,
- * the decision is quantity-and-marketplace, and the masthead's CTA is a
- * generic one. So this one spans all widths and carries the price and the
- * action together.
+ * That holds on the homepage; it does not hold here, where the page is long
+ * and the masthead's CTA is a generic one. So this one spans all widths and
+ * carries the price and the action together.
+ *
+ * ---------------------------------------------------------------------------
+ * IT CARRIES THE DIRECT OFFER NOW, AND IT USED TO CARRY A DEAD BUTTON
+ * ---------------------------------------------------------------------------
+ * Until this change the bar showed `MARKETPLACE.priceInr` beside an "Add to
+ * cart" button that called `addItem` — on a site where `CART_ENABLED` is
+ * false and components/shop/AddToCart renders nothing. The panel's own
+ * add-to-cart correctly disappeared; this duplicate of it did not, because it
+ * was never gated. It is reachable today: the bar is hidden on first paint
+ * and revealed by an IntersectionObserver, so it is absent from the server
+ * HTML and present the moment a visitor scrolls past the buy panel.
+ *
+ * So the action was replaced rather than gated. The bar now shows
+ * `DIRECT_OFFER.stickyLabel` ("₹13,999 direct", built from DIRECT_PRICE_INR)
+ * and opens the three-step request flow — the same pair
+ * components/StickyBuyBar carries, for the same reason: one price and one
+ * action fit here, and they have to be the SAME offer or the bar quotes one
+ * price for a button that honours another.
+ *
+ * The cart imports went with it. This component no longer touches
+ * CartContext, which is what makes the dead path unreachable rather than
+ * merely hidden.
  *
  * It renders ABOVE the page's own content but is `hidden` to the
  * accessibility tree while invisible, so a screen reader never meets two
@@ -31,7 +51,6 @@ import { MARKETPLACE, formatInr } from '@/lib/site-config';
  */
 export default function StickyProductBar({ watchId = 'buy-panel' }) {
   const [visible, setVisible] = useState(false);
-  const { addItem, openCart, unitPrice } = useCart();
 
   useEffect(() => {
     const panel = document.getElementById(watchId);
@@ -63,23 +82,17 @@ export default function StickyProductBar({ watchId = 'buy-panel' }) {
                   one row is wider than the viewport, and the price is the
                   half that must survive. */}
               <p className="truncate text-sm font-semibold text-white">{BRAND.fullName}</p>
-              <p className="text-xs text-white/50">
-                {formatInr(MARKETPLACE.priceInr)}{' '}
-                <span className="hidden sm:inline">· {MARKETPLACE.priceNote}</span>
+              <p className="truncate text-xs text-white/50">
+                {DIRECT_OFFER.stickyLabel}
+                <span className="hidden sm:inline"> · we call you to confirm</span>
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                addItem(1);
-                trackAddToCart({ unitPrice, quantity: 1 });
-                openCart();
-              }}
-              className="btn-primary shrink-0 px-6 py-2.5 text-xs"
-            >
-              Add to cart
-            </button>
+            {/* "Request" alone: the price is already in this bar, and at 390
+                the label plus the price truncates both. */}
+            <RequestButton className="btn-primary shrink-0 px-6 py-2.5 text-xs">
+              Request
+            </RequestButton>
           </div>
         </motion.div>
       )}

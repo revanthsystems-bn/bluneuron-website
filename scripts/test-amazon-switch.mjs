@@ -629,6 +629,82 @@ function context(html, at) {
 }
 
 /* ====================================================================== *
+ * THE TWO PRICES ARE NEVER SWAPPED
+ * ====================================================================== *
+ * Since the direct offer shipped there are two prices on this site:
+ *
+ *   DIRECT_PRICE_INR       only ever inside the direct offer
+ *   MARKETPLACE_PRICE_INR  everywhere a marketplace is named
+ *
+ * THE FAILURE THIS GUARDS AGAINST IS A TRUST FAILURE, NOT A LAYOUT ONE. A
+ * visitor who reads ₹13,999 beside "Buy on Flipkart", clicks, and is charged
+ * ₹16,999 has been misled by this site — not by Flipkart. It is also the
+ * easiest thing in the world to reintroduce: one `formatInr(DIRECT_PRICE_INR)`
+ * pasted into a store button and the markup looks fine in review.
+ *
+ * So the assertion is made against the RENDERED markup rather than against the
+ * config, because the config being right is not the property that matters —
+ * every one of the five buy surfaces putting the right figure on the right
+ * button is.
+ *
+ * WHAT IT CHECKS, per buy surface:
+ *   1. the marketplace price is present at all;
+ *   2. every store-button label carries the MARKETPLACE price, never the
+ *      direct one — matched on the label text itself, so a button is checked
+ *      by what a customer reads off it;
+ *   3. the direct price, where it appears, is inside the direct-offer panel.
+ */
+const BUY_SURFACES = ['/', '/shop/iriz', '/where-to-buy'];
+
+/** "Buy on Flipkart · ₹16,999" — the label, with whatever markup is inside it. */
+const STORE_LABEL = /Buy on (Flipkart|Amazon)([\s\S]{0,220}?)<\/(?:a|button)>/g;
+
+async function checkPriceSeparation(base, direct, marketplace) {
+  const root = base.replace(/\/+$/, '');
+
+  for (const route of BUY_SURFACES) {
+    let html;
+    try {
+      const res = await fetch(`${root}${route}`, { headers: { 'user-agent': 'amazon-switch-test' } });
+      if (!res.ok) {
+        check(`prices ${route}`, false, `HTTP ${res.status}`);
+        continue;
+      }
+      html = await res.text();
+    } catch (error) {
+      check(`prices ${route}`, false, error.message);
+      continue;
+    }
+
+    check(
+      `${route} shows the marketplace price ${marketplace}`,
+      html.includes(marketplace),
+      `${marketplace} not found in the markup`
+    );
+
+    const labels = [...html.matchAll(STORE_LABEL)];
+    check(
+      `${route} renders store buttons`,
+      labels.length > 0,
+      'no "Buy on <store>" label found'
+    );
+
+    for (const [, store, tail] of labels) {
+      check(
+        `${route} — "Buy on ${store}" is priced ${marketplace}`,
+        tail.includes(marketplace),
+        `label does not carry ${marketplace}: …${tail.replace(/\s+/g, ' ').slice(0, 90)}…`
+      );
+      check(
+        `${route} — "Buy on ${store}" does NOT quote ${direct}`,
+        !tail.includes(direct),
+        `the DIRECT price is on a marketplace button: …${tail.replace(/\s+/g, ' ').slice(0, 90)}…`
+      );
+    }
+  }
+}
+
+/* ====================================================================== *
  * RUN
  * ====================================================================== */
 
@@ -693,6 +769,49 @@ if (renderedAt) {
   console.log('   Start the site and pass --rendered <url> to run it:');
   console.log('     npm run dev');
   console.log('     npm run test:amazon -- --rendered http://127.0.0.1:3000\n');
+}
+
+/* --- PART D: the two prices --- */
+/*
+ * THE EXPECTED PRICES ARE READ OUT OF lib/site-config.js, not typed here.
+ *
+ * A test that hard-codes "16,999" has to be edited every time the price moves,
+ * and the edit that gets forgotten is the one that makes the suite fail for a
+ * reason nobody caused. What this suite is actually for is the SEPARATION —
+ * the right figure on the right button — so it reads both constants out of the
+ * config and asserts the relationship between them in the markup.
+ *
+ * It formats them the way formatInr() does (en-IN currency, no decimals)
+ * rather than importing the module: this script already reads site-config as
+ * TEXT so it can flip AMAZON.live, and importing it as well would give the
+ * suite two views of one file.
+ */
+if (renderedAt) {
+  const directInr = Number(/export const DIRECT_PRICE_INR = (\d+)/.exec(originalConfig)?.[1]);
+  const marketInr = Number(/export const MARKETPLACE_PRICE_INR = (\d+)/.exec(originalConfig)?.[1]);
+  const inr = (n) =>
+    new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 0,
+    }).format(n);
+
+  console.log('D. the two prices are never swapped');
+  check('DIRECT_PRICE_INR is declared and numeric', Number.isFinite(directInr));
+  check('MARKETPLACE_PRICE_INR is declared and numeric', Number.isFinite(marketInr));
+  check(
+    'the direct price is BELOW the marketplace price',
+    directInr < marketInr,
+    `direct ${directInr} is not below marketplace ${marketInr}`
+  );
+
+  if (Number.isFinite(directInr) && Number.isFinite(marketInr)) {
+    console.log(`   direct ${inr(directInr)} / marketplace ${inr(marketInr)}`);
+    await checkPriceSeparation(renderedAt, inr(directInr), inr(marketInr));
+  }
+  console.log(`   ${BUY_SURFACES.length} buy surfaces\n`);
+} else {
+  console.log('D. the two prices — SKIPPED (needs --rendered)\n');
 }
 
 if (failures.length) {

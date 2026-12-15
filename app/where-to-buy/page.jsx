@@ -2,7 +2,7 @@ import Image from 'next/image';
 import PageShell from '@/components/PageShell';
 import PageHero from '@/components/PageHero';
 import DraftBanner from '@/components/DraftBanner';
-import StoreButtons from '@/components/buy/StoreButtons';
+import BuyOptions from '@/components/buy/BuyOptions';
 import Reveal from '@/components/Reveal';
 import { BRAND, HERO, MEDIA, PRODUCT_SHOT, productPlate } from '@/lib/iriz';
 import { ROUTES, routeRobots } from '@/lib/routes';
@@ -10,9 +10,7 @@ import { pageMetadata } from '@/lib/seo';
 import {
   DEALERS,
   HAS_NAMED_DEALERS,
-  MARKETPLACE,
   SHOW_BUY,
-  formatInr,
   sellersAnd,
   sellersOr,
   sellersVerb,
@@ -100,15 +98,19 @@ export default function WhereToBuyPage() {
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-white/60 sm:text-base">{HERO.body}</p>
 
-              <div className="mt-7">
-                <p className="text-4xl font-bold tracking-tight text-white sm:text-5xl">
-                  {formatInr(MARKETPLACE.priceInr)}
-                </p>
-                <p className="mt-1.5 text-xs text-white/50">{MARKETPLACE.priceNote}</p>
-              </div>
+              {/* BOTH WAYS TO BUY, from components/buy/BuyOptions — the same
+                  block the homepage card, /shop/iriz and the buy sheet
+                  render. This page's whole subject is "where to buy", so it
+                  is the page on which a missing option would be most
+                  conspicuous: the direct route has to appear here or the
+                  answer is incomplete.
 
-              <div className="mt-8">
-                <StoreButtons />
+                  THE STANDALONE HEADLINE PRICE IS GONE for the reason it is
+                  gone everywhere else — one figure cannot be correct for two
+                  purchase paths that differ by ₹3,000. Both prices are inside
+                  the block, each next to the button that honours it. */}
+              <div className="mt-7">
+                <BuyOptions />
               </div>
 
               {/* THE OFFLINE CHANNEL, stated without a store locator behind

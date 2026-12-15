@@ -3,9 +3,45 @@
 import { useState } from 'react';
 import { trackBuyClick } from '@/lib/buy-click';
 import { buyDestinations } from '@/lib/buy-destinations';
+import RequestButton from '@/components/buy/RequestButton';
+import { DIRECT_OFFER, MARKETPLACE_PRICE_INR, formatInr } from '@/lib/site-config';
 
 /**
- * The hero's buy row: every listed store, side by side.
+ * The hero's buy row: the direct offer, then every listed store.
+ *
+ * ===========================================================================
+ * THE PRIMARY BUTTON IS THE DIRECT REQUEST, AND THE STORES ARE SECONDARY
+ * ===========================================================================
+ * "Request at ₹13,999 (direct)" leads, because it is the cheaper price and
+ * the path we control. The two store buttons keep their place and their
+ * labels and become `.btn-secondary`.
+ *
+ * THE LABEL IS QUALIFIED "(direct)" HERE AND NOWHERE ELSE. Everywhere else
+ * the request button sits inside a blue panel that has already said
+ * "Direct-only price"; in this row it sits beside two buttons naming
+ * marketplaces, with no panel around it, so the word is what tells a reader
+ * that the ₹13,999 belongs to this button and not to the two under it. It
+ * comes from `DIRECT_OFFER.heroCta`, built from DIRECT_PRICE_INR, so the
+ * figure on it cannot drift from the figure in the card below the fold.
+ *
+ * ===========================================================================
+ * BELOW lg THE STORES COLLAPSE TO ONE LINK, AND THAT IS A FOLD DECISION
+ * ===========================================================================
+ * THREE 52px BUTTONS DO NOT FIT ON THE FIRST SCREEN. The measured headroom at
+ * 375x667 with two buttons was 36px; a third button plus its 10px gap needs
+ * 62px. So on a phone this row renders the request button ALONE, and the
+ * marketplaces are reached through an "Other stores" link that scrolls to the
+ * buy card — which carries both store buttons with their ₹16,999 on them.
+ * That link lives in components/Hero.jsx beside "See specs", sharing one row
+ * so the collapse costs no vertical space at all.
+ *
+ * WHAT WAS NOT ALLOWED TO GIVE WAY, consistent with the note the previous
+ * layout left: the buttons' 52px height, and both store buttons' presence
+ * SOMEWHERE on the first screen's reachable path. The stores are one tap
+ * away, not removed — and the tap lands on the surface that prices them.
+ *
+ * From 1024px up all three are buttons again, side by side, where the column
+ * has always had room.
  *
  * ---------------------------------------------------------------------------
  * EVERY DESTINATION, NOT JUST THE FIRST
@@ -84,14 +120,57 @@ export default function HeroBuyButton() {
   const [pendingNote, setPendingNote] = useState(null);
   const destinations = buyDestinations();
 
-  // No marketplace at all is a state the config can express and this surface
-  // cannot usefully render. Nothing, rather than a button to nowhere.
-  if (!destinations.length) return null;
-
   return (
     <>
-      {destinations.map((d, i) => {
-        const className = `${i === 0 ? 'btn-primary' : 'btn-secondary'} ${SHARED}`;
+      {/* THE DIRECT REQUEST, FIRST AND PRIMARY — at every width, and the one
+          button that is never collapsed away. It does not depend on
+          `destinations` at all: the direct offer exists whether or not a
+          marketplace listing does, so a config with no live marketplace still
+          renders a complete hero rather than nothing.
+
+          That is why the old `if (!destinations.length) return null` guard is
+          gone. It was right when this component rendered only stores. */}
+      <RequestButton className={`btn-primary ${SHARED}`}>
+        {DIRECT_OFFER.heroCta}
+      </RequestButton>
+
+      {destinations.map((d) => {
+        // SECONDARY, ALL OF THEM. Index 0 no longer wins `.btn-primary` —
+        // the request button above holds it. `MARKETPLACES`' order still
+        // decides which store is drawn first, which is what it was always
+        // for; it no longer decides which one is loud. (Hence no index
+        // parameter here any more: nothing in this row varies by position.)
+        //
+        // `hidden lg:inline-flex` is the fold collapse described above.
+        // `hidden` rather than not rendering at all: the markup is in the DOM
+        // at every width, so the buttons are there for a 1024px resize with no
+        // hydration, and — more importantly — a crawler reading the homepage
+        // still finds both marketplace links.
+        const className = `btn-secondary hidden lg:inline-flex ${SHARED}`;
+
+        /*
+         * THE PRICE GOES ON THESE BUTTONS TOO, and it is not optional.
+         *
+         * They sit beside a primary button reading "Request at ₹13,999
+         * (direct)". An unpriced "Buy on Flipkart" next to that reads as "buy
+         * this at ₹13,999 on Flipkart" — false by ₹3,000 — and "(direct)" on
+         * the other button is too quiet a thing to carry the distinction on
+         * its own. Part D of scripts/test-amazon-switch.mjs asserts this
+         * against the rendered homepage; it is how the gap was found.
+         *
+         * Same construction as the `withPrice` branch in
+         * components/buy/StoreButtons: an aria-hidden separator so a screen
+         * reader hears "Buy on Flipkart, ₹16,999" rather than "… dot …".
+         */
+        const label = (
+          <>
+            {d.label}
+            <span aria-hidden="true" className="mx-1.5 text-white/35">
+              ·
+            </span>
+            <span className="font-semibold">{formatInr(MARKETPLACE_PRICE_INR)}</span>
+          </>
+        );
 
         // A placeholder destination renders the SAME button — the live state
         // is what ships, so it is the state worth reviewing — and the CLICK
@@ -111,7 +190,7 @@ export default function HeroBuyButton() {
               }}
               className={className}
             >
-              {pendingNote === d.id ? `${d.name} link goes live on sale day` : d.label}
+              {pendingNote === d.id ? `${d.name} link goes live on sale day` : label}
             </button>
           );
         }
@@ -128,7 +207,7 @@ export default function HeroBuyButton() {
             onClick={() => trackBuyClick(d.id)}
             className={className}
           >
-            {d.label}
+            {label}
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
         );

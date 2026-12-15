@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { trackBuyClick } from '@/lib/buy-click';
 import { buyDestinations } from '@/lib/buy-destinations';
+import { MARKETPLACE_PRICE_INR, formatInr } from '@/lib/site-config';
 
 /**
  * The two store buttons, and the one rule about them.
@@ -31,6 +32,26 @@ export default function StoreButtons({
   buttonClassName = 'w-full',
   /** Primary tone for the first store, secondary for the rest. */
   tones = ['btn-primary', 'btn-secondary'],
+  /**
+   * Append the marketplace price to each label: "Buy on Flipkart · ₹16,999".
+   *
+   * OFF BY DEFAULT, because the two rows that use this component want
+   * different things. On the buy card (components/buy/BuyOptions) the store
+   * buttons sit directly under a blue panel quoting ₹13,999, and an unpriced
+   * "Buy on Flipkart" beside it reads as "buy this at ₹13,999 on Flipkart" —
+   * which is false by ₹3,000. There, the price goes ON the button, so the
+   * figure and the destination cannot be separated by a skim.
+   *
+   * THE PRICE IS READ FROM CONFIG, never passed in. A caller supplying its
+   * own figure is a caller that can supply the wrong one, which is the entire
+   * failure this prop exists to prevent. `MARKETPLACE_PRICE_INR` is what the
+   * listings charge; see the two-prices block in lib/site-config.js.
+   *
+   * The separator is a real middle dot in a `aria-hidden` span, with the
+   * price given its own text, so a screen reader reads "Buy on Flipkart,
+   * ₹16,999" rather than "Buy on Flipkart dot ₹16,999".
+   */
+  withPrice = false,
 }) {
   const [pendingNote, setPendingNote] = useState(null);
   const destinations = buyDestinations();
@@ -44,6 +65,20 @@ export default function StoreButtons({
    * never contains.
    */
   const fire = trackBuyClick;
+
+  /** "Buy on Flipkart" or "Buy on Flipkart · ₹16,999". See `withPrice`. */
+  const renderLabel = (d) =>
+    withPrice ? (
+      <>
+        {d.label}
+        <span aria-hidden="true" className="mx-1.5 text-white/35">
+          ·
+        </span>
+        <span className="font-semibold">{formatInr(MARKETPLACE_PRICE_INR)}</span>
+      </>
+    ) : (
+      d.label
+    );
 
   return (
     <div>
@@ -65,7 +100,7 @@ export default function StoreButtons({
                 onClick={() => fire(d.id)}
                 className={cls}
               >
-                {d.label}
+                {renderLabel(d)}
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
             );
@@ -84,7 +119,7 @@ export default function StoreButtons({
               }}
               className={cls}
             >
-              {d.label}
+              {renderLabel(d)}
             </button>
           );
         })}

@@ -5,9 +5,9 @@ import Image from 'next/image';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import useDialogBehaviour from '@/lib/useDialogBehaviour';
-import StoreButtons from './StoreButtons';
+import BuyOptions from './BuyOptions';
 import { BRAND, HERO, PRODUCT, PRODUCT_SHOT, productPlate } from '@/lib/iriz';
-import { MARKETPLACE, formatInr, sellersOr, sellersVerb } from '@/lib/site-config';
+import { MARKETPLACE, sellersOr, sellersVerb } from '@/lib/site-config';
 
 /**
  * "Choose where to buy" — one surface behind every Buy button on the site.
@@ -26,14 +26,22 @@ import { MARKETPLACE, formatInr, sellersOr, sellersVerb } from '@/lib/site-confi
  * reducedMotion="user"> in app/layout.jsx already drops the transform and
  * leaves the fade.
  *
- * NO PRICE IS RESTATED HERE FROM MEMORY. `MARKETPLACE.priceInr` is the
- * single source (lib/site-config) and `formatInr` the single formatter, so
- * the sheet cannot disagree with the product page about what the thing
- * costs.
+ * NO PRICE IS WRITTEN IN THIS FILE AT ALL ANY MORE, and that is stronger
+ * than the old rule rather than a relaxation of it. Both prices — and the
+ * saving between them — come from components/buy/BuyOptions, which is the
+ * same block the homepage card, /shop/iriz and /where-to-buy render. The
+ * sheet cannot disagree with the product page about what the thing costs
+ * because the sheet no longer has an opinion about it.
  *
- * ANALYTICS and the never-render-a-placeholder-href rule both live in
- * components/buy/StoreButtons, which this shares with the inline
- * marketplace row elsewhere on the site.
+ * THE SHEET OPENS THE REQUEST FLOW. The blue panel inside BuyOptions carries
+ * a RequestButton, so pressing it here is one dialog handing over to another.
+ * BuyProvider holds a single `open` field naming WHICH dialog is up rather
+ * than two booleans, precisely so that handover cannot leave both mounted
+ * with two focus traps — read the note there.
+ *
+ * ANALYTICS and the never-render-a-placeholder-href rule both live one level
+ * down in components/buy/StoreButtons, which BuyOptions shares with every
+ * other marketplace row on the site.
  */
 export default function BuySheet({ open, onClose }) {
   const panelRef = useRef(null);
@@ -142,25 +150,27 @@ export default function BuySheet({ open, onClose }) {
                 />
               </div>
 
+              {/* THE PRICE IS NO LONGER IN THIS HEADER. It sat here as a
+                  28px figure under the product name, and with two prices in
+                  play a single figure in a header is the worst place for it:
+                  it reads as "the price", above a block that offers two. The
+                  header is now identity only — eyebrow, name, tax note — and
+                  BuyOptions below owns every figure. */}
               <div className="min-w-0">
                 <p className="eyebrow">{HERO.eyebrow}</p>
                 <h2 id={titleId} className="mt-1.5 text-xl font-semibold text-white">
                   {BRAND.fullName}
                 </h2>
-                <p className="mt-2 text-[28px] font-bold tracking-tight text-white">
-                  {formatInr(MARKETPLACE.priceInr)}
-                </p>
-                <p className="mt-1 text-[13px] text-white/60">{MARKETPLACE.priceNote}</p>
+                <p className="mt-2 text-[13px] text-white/60">{MARKETPLACE.priceNote}</p>
               </div>
             </div>
 
-            {/* The store row, its pending rule and its analytics all live
-                in components/buy/StoreButtons — shared with the inline
-                marketplace row on /where-to-buy and the homepage buy card,
-                so there is one implementation of "never render a
-                placeholder href" rather than two that can drift. */}
+            {/* BOTH WAYS TO BUY, `compact` because a sheet has less room
+                than a page: it tightens the panel's padding and drops the
+                price one size, and changes nothing about which figure sits
+                next to which button. */}
             <div className="mt-6">
-              <StoreButtons />
+              <BuyOptions compact />
             </div>
 
             <p className="mt-4 text-center text-[13px] leading-relaxed text-white/60">

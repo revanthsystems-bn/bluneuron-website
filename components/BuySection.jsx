@@ -1,17 +1,15 @@
 import Image from 'next/image';
 import Reveal from './Reveal';
-import StoreButtons from './buy/StoreButtons';
+import BuyOptions from './buy/BuyOptions';
 import { BRAND, HERO, PRODUCT_SHOT, productPlate } from '@/lib/iriz';
 import { BUY_ANCHOR, ROUTES } from '@/lib/routes';
 import {
   COMPANY,
-  MARKETPLACE,
   WARRANTY,
   WHATSAPP_NUMBER,
-  formatInr,
+  deliveredByLine,
   primarySupportPhone,
   sellersAnd,
-  sellersOr,
   sellersVerb,
   telHref,
 } from '@/lib/site-config';
@@ -144,20 +142,28 @@ export default function BuySection() {
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-white/60 sm:text-base">{HERO.body}</p>
 
-            {/* Price and tax line as one block: the note is part of the price,
-                not a footnote, so it must never be separated from it by a
-                responsive wrap. */}
-            <div className="mt-7">
-              <p className="text-4xl font-bold tracking-tight text-white sm:text-5xl">
-                {formatInr(MARKETPLACE.priceInr)}
-              </p>
-              <p className="mt-1.5 text-xs text-white/50">{MARKETPLACE.priceNote}</p>
-            </div>
+            {/* THERE IS NO STANDALONE PRICE HERE ANY MORE.
 
-            {/* THE THREE THINGS A BUYER CHECKS BEFORE LEAVING FOR A
-                MARKETPLACE, between the price and the buttons because that is
-                the moment they are asked: how long is it covered, who
-                actually ships it, and who answers if it goes wrong.
+                It used to be a 48px `MARKETPLACE.priceInr` with "Inclusive of
+                all taxes" under it, and with two prices in play a single
+                headline figure can only be wrong: ₹13,999 above a Flipkart
+                button misquotes Flipkart by ₹3,000, and ₹16,999 above a
+                "Request" button misquotes us by the same amount in the other
+                direction. Both prices are now stated inside
+                components/buy/BuyOptions, each one attached to the button
+                that honours it. */}
+
+            {/* THE THREE THINGS A BUYER CHECKS BEFORE COMMITTING, above the
+                two ways to buy because that is the moment they are asked: how
+                long is it covered, who actually ships it, and who answers if
+                it goes wrong.
+
+                THEY NOW SIT ABOVE BOTH OPTIONS RATHER THAN BETWEEN THE PRICE
+                AND THE BUTTONS, because there is no longer one price and one
+                row of buttons to sit between — and because all three claims
+                are true of a direct order and a marketplace order alike,
+                which is exactly what earns them a position above the choice
+                instead of inside one branch of it.
 
                 NOT ONE OF THE THREE IS TYPED HERE.
 
@@ -167,13 +173,15 @@ export default function BuySection() {
                                arithmetic and must not appear in a sentence.
                                It is quoted on seven other surfaces from this
                                same field.
-                  the sellers  sellersOr(), off the SELLERS array the
-                               announcement bar reads. Switch AMAZON.live off
-                               and this line says "Flipkart" with no edit
-                               here — which is the whole point of it being a
-                               list. `Or` rather than `And`: one order is
-                               delivered by ONE of them, and it is the same
-                               form MARKETPLACE.fulfilmentNote already uses.
+                  who ships  deliveredByLine(), which composes "us" with
+                               the SELLERS array the announcement bar reads.
+                               Switch AMAZON.live off and this line says
+                               "Delivered by us, or by Flipkart" with no edit
+                               here — the whole point of it being a list. It
+                               names US first because we fulfil the direct
+                               order offered directly below it; read the note
+                               on that function for what it deliberately does
+                               NOT promise about cost or coverage.
                   the number   primarySupportPhone() and telHref(), the two
                                functions every other surface dials through,
                                so the readable form and the dialled form
@@ -191,9 +199,12 @@ export default function BuySection() {
                 <Tick />
                 <span>{WARRANTY.label} BluNeuron warranty</span>
               </li>
+              {/* WE DELIVER TOO NOW, so this cannot name only the
+                  marketplaces — see deliveredByLine() in lib/site-config.js
+                  for what it deliberately does and does not claim. */}
               <li className="flex items-start gap-2.5">
                 <Tick />
-                <span>Delivered by {sellersOr()}</span>
+                <span>{deliveredByLine()}</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <Tick />
@@ -225,22 +236,22 @@ export default function BuySection() {
               </li>
             </ul>
 
-            <div className="mt-8">
-              {/* StoreButtons, NOT MarketplaceButtons.
+            {/* THE TWO WAYS TO BUY, in components/buy/BuyOptions: the blue
+                direct-only panel with its own price and request button, then
+                the marketplace row with ITS price on each button.
 
-                  The old row rendered a real, clickable link to the
-                  marketplace's HOME PAGE whenever the listing URL was still a
-                  PLACEHOLDER — so a visitor pressing "Buy on Amazon" in a
-                  preview landed on amazon.in with no IRIZ in sight. That is a
-                  fake destination wearing a real button.
+                ONE COMPONENT, SHARED WITH FOUR OTHER SURFACES — /shop/iriz,
+                /where-to-buy, the buy sheet and (in reduced form) the sticky
+                bar. The thing that is easiest to get wrong here is which
+                price sits next to which button, so it is written once.
 
-                  StoreButtons withholds the href entirely until a genuine
-                  listing URL exists, and renders only the marketplaces that
-                  HAVE one: MARKETPLACES in lib/site-config.js drops Amazon
-                  while AMAZON.url is empty, so today this is a single
-                  Flipkart button rather than one button and one apology. See
-                  lib/buy-destinations.js. */}
-              <StoreButtons />
+                Everything the old StoreButtons note said still holds and now
+                holds one level down: a URL still carrying the PLACEHOLDER
+                marker never reaches the DOM as an href, and MARKETPLACES in
+                lib/site-config.js decides which stores exist at all. See
+                lib/buy-destinations.js. */}
+            <div className="mt-7">
+              <BuyOptions />
             </div>
 
             {/* WHATSAPP, OR NOTHING AT ALL.

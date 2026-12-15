@@ -8,6 +8,7 @@ import { ROUTES, routeRobots } from '@/lib/routes';
 import { pageMetadata } from '@/lib/seo';
 import {
   MARKETPLACE,
+  MARKETPLACE_PRICE_INR,
   WARRANTY,
   formatInr,
   marketplacePriceCaveat,
@@ -43,8 +44,12 @@ import {
 export const metadata = {
   ...pageMetadata({
     title: 'Shop — BluNeuron IRIZ Mini Projector',
+    /* INTERPOLATED, and the MARKETPLACE price — the same rule and the same
+       reasoning as the /shop/iriz metadata; read the long note there. This
+       card quotes a marketplace price (it carries marketplacePriceCaveat()
+       below), so the description has to quote the same one. */
     description:
-      'Buy the BluNeuron IRIZ mini projector for home: native 1080p, true 500 ANSI lumens, built-in Android 14. ₹13,999 inclusive of all taxes.',
+      `Buy the BluNeuron IRIZ mini projector for home: native 1080p, true 500 ANSI lumens, built-in Android 14. ${formatInr(MARKETPLACE_PRICE_INR)} inclusive of all taxes.`,
     path: ROUTES.shop,
   }),
   robots: routeRobots(ROUTES.shop),

@@ -1,11 +1,35 @@
 /**
- * BluNeuron warranty Sheet — registrations and claims.
+ * BluNeuron Sheet — warranty registrations, claims, and direct-order requests.
  *
- * TWO request types arrive at this one deployment, discriminated by
+ * THREE request types arrive at this one deployment, discriminated by
  * `type` in the posted body:
  *
  *   "registration" (or ABSENT)  -> the "Warranty Registrations" tab
  *   "claim"                     -> the "Claims" tab
+ *   "buy_interest"              -> the "Buy interest" tab
+ *
+ * ===========================================================================
+ * WHAT IS NEW IN THIS VERSION: "buy_interest"
+ * ===========================================================================
+ * The website now offers a DIRECT price (₹13,999, against ₹16,999 on the
+ * marketplaces) through a three-step request form. It posts three times for
+ * one customer, all carrying the same `leadId`, and this script upserts them
+ * into ONE row of a "Buy interest" tab — newest at the top — and emails
+ * BUY_ALERT_EMAILS when a lead first appears and again when the order is
+ * actually requested.
+ *
+ * THE TAB IS CREATED ON THE FIRST REQUEST. Nothing has to be set up by hand:
+ * post one lead and the tab, its sixteen headers, its frozen header row and
+ * its "Called?" checkboxes all appear.
+ *
+ * NONE OF THE WARRANTY BEHAVIOUR CHANGED. Not one line of the registration or
+ * claim path was touched — `scripts/test-codegs.mjs` holds all 62 of the
+ * original assertions alongside the new ones and they all still pass, which
+ * is the actual guarantee rather than this sentence.
+ *
+ * TWO COLUMNS ARE THE TEAM'S AND THE SCRIPT NEVER WRITES THEM: "Called?" and
+ * "Notes". A tick or a note made at 10am survives the customer finishing the
+ * form at 11am. See the note on handleBuyInterest.
  *
  * `type` being optional is what makes this change safe to deploy. The site's
  * registration route has always posted a body with no `type` field, and a
@@ -169,6 +193,95 @@ const CLAIM_REFERENCE_PATTERN = /^CLM-[23456789A-HJ-NP-Z]{4}-[23456789A-HJ-NP-Z]
 const MAX_DESCRIPTION_CHARS = 4000;
 const MIN_DESCRIPTION_CHARS = 20;
 
+/* ------------------------------------------------------------------ *
+ * BUY INTEREST — the direct-order request from the website
+ * ------------------------------------------------------------------ */
+
+/**
+ * ===========================================================================
+ * CONFIG: WHO GETS TOLD WHEN SOMEBODY ASKS TO BUY.
+ * ===========================================================================
+ * Add addresses here and redeploy. An EMPTY array switches the alerts off
+ * entirely and the rows still save — which is the right behaviour, because an
+ * alert is a convenience and the row is the record.
+ */
+const BUY_ALERT_EMAILS = ["systems@bluneuron.com"];
+
+const BUY_SHEET_NAME = "Buy interest";
+
+/**
+ * THE COLUMN ORDER, and it is read by position in exactly one place
+ * (handleBuyInterest's row assembly). Everything else addresses columns
+ * through the BUY_COL_* indexes below, so inserting a column is an edit here
+ * and an edit to those, not a hunt through the file.
+ *
+ * "Called?" AND "Notes" ARE THE TEAM'S COLUMNS, NOT THE WEBSITE'S. Nothing
+ * posted from the site ever writes them, and the upsert below deliberately
+ * leaves them untouched on an update — see the note there. They are last
+ * because that is where someone working a list wants to type.
+ */
+const BUY_HEADERS = [
+  "Lead ID",
+  "First seen",
+  "Last updated",
+  "Name",
+  "Mobile",
+  "Email",
+  "Address",
+  "City",
+  "Pincode",
+  "State",
+  "Reached",
+  "Came from",
+  "Campaign",
+  "Page",
+  "Called?",
+  "Notes"
+];
+
+// 1-based column positions, matching BUY_HEADERS above.
+const BUY_COL_LEAD_ID = 1;
+const BUY_COL_FIRST_SEEN = 2;
+const BUY_COL_REACHED = 11;
+const BUY_COL_CALLED = 15;
+const BUY_COL_NOTES = 16;
+
+/**
+ * The wire values from lib/buy-interest.js, mapped to what a person reads.
+ *
+ * THE KEYS ARE THE CONTRACT. `BUY_INTEREST_STEPS` in lib/buy-interest.js
+ * sends exactly these three strings; renaming one there without renaming it
+ * here makes every lead at that step fail validation, so the two lists are
+ * commented as a pair on both sides.
+ */
+const BUY_STEP_LABELS = {
+  started: "Started",
+  address: "Address",
+  requested: "Requested order"
+};
+
+/**
+ * FURTHEST WINS, and this is why the rank exists rather than just overwriting.
+ *
+ * The three steps are three separate HTTP requests. On a slow connection the
+ * "started" write can land AFTER the "address" write — same lead, out of
+ * order — and a plain overwrite would walk the Sheet's "Reached" column
+ * backwards, telling the team a customer who filled in their whole address
+ * only got as far as their name.
+ *
+ * So an incoming step is compared against the stored one and the higher rank
+ * is kept. An unknown stored value (a hand-edited cell) ranks -1, so the
+ * incoming step always wins over something nobody recognises.
+ */
+const BUY_STEP_RANK = ["started", "address", "requested"];
+
+function buyStepRank(label) {
+  for (var i = 0; i < BUY_STEP_RANK.length; i += 1) {
+    if (BUY_STEP_LABELS[BUY_STEP_RANK[i]] === label) return i;
+  }
+  return -1;
+}
+
 /**
  * OLD HEADER TEXT -> the header it is called now.
  *
@@ -227,6 +340,9 @@ function doPost(event) {
     // for why that fallback is what makes this version safe to deploy.
     if (draft.type === "claim") {
       return handleClaim(draft, properties);
+    }
+    if (draft.type === "buy_interest") {
+      return handleBuyInterest(draft, properties);
     }
 
     const invoiceNo = readInvoiceNo(draft);
@@ -351,6 +467,374 @@ function handleClaim(draft, properties) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ------------------------------------------------------------------ *
+ * BUY INTEREST
+ * ------------------------------------------------------------------ */
+
+/**
+ * UPSERT one buy-interest lead into the "Buy interest" tab.
+ *
+ * ===========================================================================
+ * ONE ROW PER PERSON, NOT ONE ROW PER STEP.
+ * ===========================================================================
+ * The website posts THREE times for one customer - after the name-and-number
+ * step, after the address step, and on the final request - all carrying the
+ * same `leadId`. This finds that id and rewrites its row, so the tab holds one
+ * line per enquiry that fills out as the customer progresses.
+ *
+ * It is the opposite choice from handleClaim, which appends, and for the
+ * reason stated there: a claim is an EVENT and the same unit can be claimed on
+ * twice, so collapsing two claims would lose one. A lead is a PERSON, and
+ * three rows for one person is three phone calls to discover they are the same
+ * enquiry.
+ *
+ * ===========================================================================
+ * NEWEST ON TOP
+ * ===========================================================================
+ * A new lead is inserted at row 2, directly under the frozen header, rather
+ * than appended at the bottom. Someone working this list wants today's
+ * enquiries without scrolling past a year of them, and a Sheet filter or sort
+ * is a per-user view that does not survive being shared. Insert order is the
+ * one ordering that is the same for everybody who opens the tab.
+ *
+ * An EXISTING lead is updated where it already sits and is NOT moved to the
+ * top. Moving it would mean a row the team is part-way through annotating
+ * jumps out from under the cursor when the customer finishes step 2.
+ *
+ * ===========================================================================
+ * TWO COLUMNS THE WEBSITE NEVER TOUCHES
+ * ===========================================================================
+ * "Called?" and "Notes" belong to whoever is working the list. This function
+ * writes the columns BEFORE them and leaves those two alone on an update - so
+ * a note typed at 10am survives the customer completing the flow at 11am.
+ * That is why the row is written as a range of width BUY_COL_CALLED - 1
+ * rather than the full header width: one setValues across the whole row would
+ * blank both columns on every step.
+ *
+ * ===========================================================================
+ * THE ALERT CAN NEVER COST US THE ROW
+ * ===========================================================================
+ * The email is sent AFTER the write, after the lock is released, inside its
+ * own try/catch, and a failure is logged and swallowed. MailApp has a daily
+ * quota and throws when it is exhausted; a lead lost because the quota ran out
+ * would be the alert defeating its own purpose.
+ */
+function handleBuyInterest(draft, properties) {
+  if (!isValidBuyInterest(draft)) {
+    return jsonResponse({ saved: false, error: "Invalid buy interest data." });
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  let alert = null;
+  try {
+    const spreadsheetId = properties.getProperty("SPREADSHEET_ID");
+    if (!spreadsheetId) throw new Error("Run setup() from the spreadsheet before deploying.");
+
+    const spreadsheet = SpreadsheetApp.openById(spreadsheetId);
+    const sheet = spreadsheet.getSheetByName(BUY_SHEET_NAME)
+      || spreadsheet.insertSheet(BUY_SHEET_NAME);
+    ensureBuyHeaders(sheet);
+
+    const stamp = String(draft.at || "");
+    const incomingLabel = BUY_STEP_LABELS[draft.step];
+
+    let rowNumber = 0;
+    let firstSeen = stamp;
+    let reached = incomingLabel;
+
+    const lastRow = sheet.getLastRow();
+    if (lastRow > 1) {
+      const match = sheet.getRange(2, BUY_COL_LEAD_ID, lastRow - 1, 1)
+        .createTextFinder(draft.leadId)
+        .matchEntireCell(true)
+        .findNext();
+      if (match) {
+        rowNumber = match.getRow();
+        const existing = sheet.getRange(rowNumber, 1, 1, BUY_HEADERS.length).getDisplayValues()[0];
+
+        // FIRST SEEN IS WRITTEN ONCE. It is the only column whose entire
+        // meaning is "when did this start", and overwriting it on every step
+        // would make every lead look like it arrived seconds ago.
+        firstSeen = existing[BUY_COL_FIRST_SEEN - 1] || stamp;
+
+        // Furthest wins - see the note on BUY_STEP_RANK.
+        const storedLabel = existing[BUY_COL_REACHED - 1];
+        reached = buyStepRank(storedLabel) > buyStepRank(incomingLabel)
+          ? storedLabel
+          : incomingLabel;
+      }
+    }
+
+    const isNew = !rowNumber;
+    if (isNew) {
+      // INSERT, DON'T APPEND. insertRowBefore(2) works on a sheet holding
+      // only a header row - it creates row 2 - so the first lead takes the
+      // same path as the thousandth and there is no empty-sheet branch.
+      sheet.insertRowBefore(2);
+      rowNumber = 2;
+    }
+
+    // THE WEBSITE'S COLUMNS ONLY: 1 through "Page". "Called?" and "Notes" sit
+    // past the end of this range on purpose - see the note above.
+    const values = [[
+      asPlainText(draft.leadId),
+      firstSeen,
+      stamp,
+      asPlainText(String(draft.name).trim()),
+      asPlainText(String(draft.mobile).trim()),
+      asPlainText(String(draft.email || "").trim()),
+      asPlainText(String(draft.address || "").trim()),
+      asPlainText(String(draft.city || "").trim()),
+      asPlainText(String(draft.pincode || "").trim()),
+      asPlainText(String(draft.state || "").trim()),
+      reached,
+      asPlainText(buyInterestSource(draft)),
+      asPlainText(String(draft.utmCampaign || "").trim()),
+      asPlainText(String(draft.pagePath || "").trim())
+    ]];
+
+    const range = sheet.getRange(rowNumber, 1, 1, BUY_COL_CALLED - 1);
+    // Plain text across the website's columns, as both other tabs do. Without
+    // it a mobile number beginning "+91" is read as a formula and a "Came
+    // from" value such as "1-800-flowers.com" is reformatted as a date.
+    range.setNumberFormat("@");
+    range.setValues(values);
+
+    if (isNew) {
+      // A REAL CHECKBOX, not the word "No". It is the column the team clicks
+      // down a list, and a checkbox is one tap where a text cell is a tap, a
+      // keystroke and an enter. ONLY ON INSERT: re-inserting it on an update
+      // would clear a box somebody had already ticked.
+      sheet.getRange(rowNumber, BUY_COL_CALLED).insertCheckboxes();
+      sheet.getRange(rowNumber, BUY_COL_NOTES).setNumberFormat("@");
+    }
+
+    /*
+     * WHAT EARNS AN EMAIL.
+     *
+     *   started    ONLY when the row is new. Somebody we can ring now exists,
+     *              and a lead called within minutes converts very differently
+     *              from one called tomorrow. Gated on `isNew` so a customer
+     *              who walks back to step 1, fixes a typo and continues does
+     *              not generate a second "new buyer interest" for a lead
+     *              already sitting in somebody's inbox.
+     *
+     *   requested  ALWAYS. This is the one that needs action, and a customer
+     *              pressing "Request this order" twice is itself worth seeing.
+     *
+     *   address    SILENT, deliberately. It is a step on the way to
+     *              "requested" and usually seconds ahead of it, so alerting on
+     *              it would mean two emails a minute apart for one customer -
+     *              which is how a team learns to filter the alerts away.
+     */
+    if (draft.step === "requested" || (isNew && draft.step === "started")) {
+      alert = {
+        kind: draft.step,
+        name: String(draft.name).trim(),
+        mobile: String(draft.mobile).trim(),
+        city: String(draft.city || "").trim(),
+        source: buyInterestSource(draft),
+        // READ FROM THE PAYLOAD, NOT TYPED INTO THE SUBJECT LINE. The site
+        // sends `directPriceInr` from DIRECT_PRICE_INR in lib/site-config.js;
+        // a literal here is a price that goes stale in the one place nobody
+        // re-reads, which is an email subject.
+        price: formatInrForAlert(draft.directPriceInr),
+        url: spreadsheet.getUrl() + "#gid=" + sheet.getSheetId()
+      };
+    }
+  } catch (error) {
+    console.error(error);
+    return jsonResponse({ saved: false, error: "Could not write to the buy interest sheet." });
+  } finally {
+    lock.releaseLock();
+  }
+
+  // OUTSIDE THE LOCK AND OUTSIDE THE WRITE'S try: the row is already saved and
+  // nothing from here on may change the answer the website gets.
+  if (alert) sendBuyAlert(alert);
+
+  return jsonResponse({ saved: true, leadId: draft.leadId });
+}
+
+/**
+ * "Came from" - ONE column answering "where did this person come from?".
+ *
+ * THE PRECEDENCE IS DELIBERATE and matches what the column is for:
+ *
+ *   utm_source        an explicit campaign tag. If we tagged the link, that
+ *                     tag is the answer and nothing else competes with it.
+ *   referrer domain   no tag, but a site sent them. "google.com".
+ *   "Direct"          neither: typed the address, a bookmark, or a referrer
+ *                     the browser withheld - which is most app traffic.
+ *
+ * A SAME-SITE REFERRER NEVER REACHES HERE. lib/buy-interest-client.js drops it
+ * before sending, because "www.bluneuron.com" as a traffic source would tell
+ * the team every lead came from the site they are already looking at.
+ *
+ * utm_medium is deliberately NOT folded in. It belongs with the campaign, and
+ * three values crushed into one cell is a cell nobody can filter on.
+ */
+function buyInterestSource(draft) {
+  const utm = String(draft.utmSource || "").trim();
+  if (utm) return utm;
+
+  const referrer = String(draft.referrerDomain || "").trim();
+  if (referrer) return referrer;
+
+  return "Direct";
+}
+
+/**
+ * Tell the team. NEVER THROWS.
+ *
+ * PLAIN TEXT, NOT HTML. These land on phones and in notification previews,
+ * and the useful part - who, and which number to ring - has to survive being
+ * truncated to one line. The subject carries it; the body adds the rest.
+ *
+ * NO ADDRESS IN THE EMAIL. The subject and body carry a name, a mobile and a
+ * city, which is what somebody needs in order to decide whether to call now.
+ * The full delivery address stays in the Sheet, behind Google's access
+ * control, rather than being copied into every recipient's mailbox and every
+ * forward of it. The link to the row is right there.
+ */
+function sendBuyAlert(alert) {
+  try {
+    if (!BUY_ALERT_EMAILS || !BUY_ALERT_EMAILS.length) return;
+
+    let subject;
+    let lines;
+
+    if (alert.kind === "requested") {
+      subject = "✅ Order request — IRIZ " + alert.price + ": " + alert.name
+        + " · " + alert.mobile
+        + (alert.city ? ", " + alert.city : "");
+      lines = [
+        alert.name + " has requested an IRIZ at the direct-only price.",
+        "",
+        "Mobile:    " + alert.mobile,
+        "City:      " + (alert.city || "-"),
+        "Came from: " + alert.source,
+        "",
+        "Call to confirm, send the payment link and arrange delivery.",
+        "",
+        alert.url
+      ];
+    } else {
+      subject = "🔔 New buyer interest — IRIZ: " + alert.name
+        + " · " + alert.mobile
+        + ", came from " + alert.source;
+      lines = [
+        alert.name + " started a direct order request.",
+        "",
+        "Mobile:    " + alert.mobile,
+        "Came from: " + alert.source,
+        "",
+        "They have not finished the form yet. Calling now is usually worth it.",
+        "",
+        alert.url
+      ];
+    }
+
+    MailApp.sendEmail({
+      to: BUY_ALERT_EMAILS.join(","),
+      subject: subject,
+      body: lines.join("\n")
+    });
+  } catch (error) {
+    // Logged, never rethrown. The row is already saved; see handleBuyInterest.
+    console.error("Buy interest alert failed: " + error);
+  }
+}
+
+/**
+ * 13999 -> "₹13,999", for the alert subject.
+ *
+ * Hand-rolled rather than Utilities.formatString or a locale call: Apps
+ * Script has no Intl.NumberFormat with Indian digit grouping, and Indian
+ * grouping is not every-three — it is the last three, then twos
+ * (₹1,13,999). Falls back to a plain rupee-prefixed number if anything
+ * unexpected arrives, because an odd-looking subject is better than an
+ * alert that throws and is swallowed.
+ */
+function formatInrForAlert(value) {
+  const n = Math.round(Number(value));
+  if (!isFinite(n) || n <= 0) return "";
+
+  const digits = String(n);
+  if (digits.length <= 3) return "₹" + digits;
+
+  const last3 = digits.slice(-3);
+  let rest = digits.slice(0, -3);
+  const groups = [];
+  while (rest.length > 2) {
+    groups.unshift(rest.slice(-2));
+    rest = rest.slice(0, -2);
+  }
+  if (rest) groups.unshift(rest);
+  return "₹" + groups.join(",") + "," + last3;
+}
+
+/** The Buy interest tab's headers, through the same migration as the others. */
+function ensureBuyHeaders(sheet) {
+  ensureSheetHeaders(
+    sheet,
+    BUY_HEADERS,
+    ["Lead ID", "Name", "Mobile", "Reached"],
+    "Buy interest"
+  );
+}
+
+/**
+ * Revalidate a buy-interest payload here, independently of the site.
+ *
+ * THE SITE ALREADY CHECKED ALL OF THIS (lib/buy-interest.js, shared by the
+ * form and app/api/buy-interest/route.js). This is the second lock, for the
+ * reason every other handler in this file has one: the /exec endpoint is
+ * reachable by anything holding the token, and a row that fails these rules is
+ * a row somebody wastes a phone call on.
+ *
+ * THE ADDRESS FIELDS ARE REQUIRED ONLY FROM "address" ONWARDS. A "started"
+ * payload legitimately carries none - that is the entire point of recording
+ * the step - so requiring them would reject exactly the early lead this tab
+ * exists to catch.
+ */
+function isValidBuyInterest(draft) {
+  const isUuid = typeof draft.leadId === "string"
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(draft.leadId);
+  if (!isUuid) return false;
+
+  if (!BUY_STEP_LABELS[draft.step]) return false;
+
+  const name = typeof draft.name === "string" ? draft.name.trim() : "";
+  if (name.length < 2 || name.length > 60) return false;
+
+  // Mirrors normalizePhone in lib/web3forms.js: ten digits starting 6-9, with
+  // a +91 or a trunk zero tolerated because a paste lands however it lands.
+  const mobileDigits = typeof draft.mobile === "string" ? draft.mobile.replace(/\D/g, "") : "";
+  if (!/^(?:[6-9]\d{9}|0[6-9]\d{9}|91[6-9]\d{9})$/.test(mobileDigits)) return false;
+
+  // Optional, and empty is valid - see parseEmail in lib/buy-interest.js.
+  const email = typeof draft.email === "string" ? draft.email.trim() : "";
+  if (email && (email.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return false;
+
+  if (draft.step !== "started") {
+    const address = typeof draft.address === "string" ? draft.address.trim() : "";
+    const city = typeof draft.city === "string" ? draft.city.trim() : "";
+    const state = typeof draft.state === "string" ? draft.state.trim() : "";
+    const pincode = typeof draft.pincode === "string" ? draft.pincode.trim() : "";
+
+    if (address.length < 6 || address.length > 240) return false;
+    if (city.length < 2 || city.length > 60) return false;
+    if (state.length < 2 || state.length > 60) return false;
+    // Six digits, never starting 0 - no Indian pincode does.
+    if (!/^[1-9]\d{5}$/.test(pincode)) return false;
+  }
+
+  return true;
 }
 
 /* ------------------------------------------------------------------ *

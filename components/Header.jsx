@@ -12,7 +12,7 @@ import { useCart } from './cart/CartContext';
 import { runBuyNow } from '@/lib/commerce';
 import { COMMERCE_ENABLED } from '@/lib/launch';
 import { NAV_ITEMS, ROUTES } from '@/lib/routes';
-import BuyButton from '@/components/buy/BuyButton';
+import RequestButton from '@/components/buy/RequestButton';
 import { SHOW_BUY } from '@/lib/site-config';
 import { NOTIFY_SOURCES } from '@/lib/web3forms';
 
@@ -225,31 +225,49 @@ export default function Header({ overlay = false, heroTheme = 'dark' }) {
   const renderCta = (className, { onNavigate, strength = 0.15 } = {}) => {
     if (SHOW_BUY) {
       /*
-       * A <button> that opens the sheet, not an <a> to the homepage anchor.
+       * A <button> that opens a dialog, not an <a> to the homepage anchor.
        *
        * BUY_HREF was "/#buy" — the homepage's buy card. That works on the
        * homepage and is a cross-page jump from everywhere else: press Buy on
-       * a policy page and you land on / and then have to find the card. The
-       * sheet answers the question where it is asked, with the price and the
-       * fulfilment note in it.
+       * a policy page and you land on / and then have to find the card.
        *
-       * BuyButton carries the aria-haspopup that says a dialog is coming,
+       * IT OPENS THE REQUEST FLOW NOW, NOT THE "WHERE TO BUY" SHEET, and the
+       * label stays "Buy now".
+       *
+       * Why the flow and not the sheet: the masthead CTA is the one buy
+       * affordance present on EVERY page, including the policy pages, and it
+       * gets pressed by people who have already decided. Handing them a
+       * chooser — "would you like Flipkart or Amazon?" — asks a question they
+       * did not come to answer, at ₹3,000 above the price we would rather
+       * sell at. The flow asks for a name and a number instead.
+       *
+       * Why the label is still "Buy now" and not "Request": it is the
+       * masthead of a product site and "Buy now" is what people look for
+       * there. The flow's own first screen is titled "Request BluNeuron IRIZ"
+       * and says ₹13,999 under it, so nobody is more than one tap from
+       * knowing exactly what this button started. A masthead reading
+       * "Request" would read as a demo enquiry, which is a different and much
+       * colder intent.
+       *
+       * The marketplaces remain reachable from every buy card on the site,
+       * and components/buy/BuySheet is still mounted site-wide — see
+       * components/buy/BuyProvider.
+       *
+       * RequestButton carries the aria-haspopup that says a dialog is coming,
        * and composes `onNavigate` with its own handler so the mobile menu
-       * still closes. See components/buy/BuyButton.
+       * still closes. See components/buy/RequestButton.
        *
-       * "BUY NOW" IS PASSED HERE RATHER THAN CHANGED IN BuyButton, whose
-       * default stays "Buy". There is no copy module on this site — no
-       * lib/copy.js, no labels map; `children = 'Buy'` in that component IS
-       * the shared default — and it is shared with the sticky bar and
-       * /shop/iriz, which were not asked to change. Passing it at this one
+       * "BUY NOW" IS PASSED HERE rather than changed in RequestButton, whose
+       * default stays `DIRECT_OFFER.cta` ("Request at ₹13,999") for the
+       * surfaces that want the price on the button. Passing it at this one
        * call site is what keeps the masthead's wording its own, and the
        * string is still written once: both header CTAs, the bar and the open
        * mobile panel, come through this function.
        */
       return (
-        <BuyButton className={className} onClick={onNavigate}>
+        <RequestButton className={className} onClick={onNavigate}>
           Buy now
-        </BuyButton>
+        </RequestButton>
       );
     }
 

@@ -309,11 +309,26 @@ export default function PrivacyPage() {
                 information we collect on bluneuron.com, what we do with it, and how to have it
                 removed.
               </p>
+              {/* THIS PARAGRAPH USED TO SAY "we do not sell on this website"
+                  FULL STOP, and that stopped being the whole truth when the
+                  request form shipped. The marketplace half is unchanged and
+                  still matters most — most buyers arrive that way and their
+                  address really is Flipkart's, not ours. What is added is the
+                  direct half, stated in the same breath, because a reader who
+                  has just typed their address into our form needs to see it
+                  named here rather than discover it three sections down. */}
               <p className="mt-4">
-                We do not sell on this website. Buying an IRIZ happens on {sellersOr()}, and
-                the personal data in that transaction — your address, your payment details, your
-                invoice — is collected and held by the marketplace under their privacy policy, not
-                ours. We never see your card details, and we are not given your delivery address.
+                Most people buy an IRIZ on {sellersOr()}. The personal data in that transaction —
+                your address, your payment details, your invoice — is collected and held by the
+                marketplace under their privacy policy, not ours. We never see your card details,
+                and we are not given your delivery address.
+              </p>
+              <p className="mt-4">
+                You can also ask us to sell you one directly, using the request form on this site.
+                That form is the one place on bluneuron.com where we collect a delivery address, and
+                it is set out in full below. There is still no checkout here: we telephone you, and
+                any payment happens on a link we send afterwards, so we never see your card details
+                on this route either.
               </p>
 
               <H2 id="what-we-collect" />
@@ -330,6 +345,23 @@ export default function PrivacyPage() {
                 <li>
                   <strong className="font-semibold text-white">Contact form:</strong> your name,
                   your email address, and your message.
+                </li>
+                {/* THE REQUEST FORM, AND IT IS LISTED SECOND ON PURPOSE —
+                    directly after the warranty forms rather than at the end of
+                    the list. It is the only form on the site that asks for a
+                    delivery address, so it is the bullet a reader is most
+                    likely to be looking for. Every field named here is a field
+                    components/buy/RequestSheet actually has; the optional one
+                    is marked optional there and here. */}
+                <li>
+                  <strong className="font-semibold text-white">
+                    Requesting a direct order:
+                  </strong>{' '}
+                  your name and mobile number, and then your delivery address, city, pincode and
+                  state. Your email address is optional and the form says so. We also record which
+                  page you were on, how you arrived (for example from an ad campaign), and how far
+                  through the form you got — so that if you stop part-way we can still call you
+                  back about it.
                 </li>
                 <li>
                   <strong className="font-semibold text-white">The {CLUB.name}:</strong> your first
@@ -366,12 +398,26 @@ export default function PrivacyPage() {
                 invoice number to be assessed; it does not need your address, and the form does not ask
                 for one.
               </p>
+              {/* THE PAYMENT SENTENCE IS STILL TRUE AND THE ADDRESS HALF OF
+                  IT WAS NOT. It used to read "we are not given your card, your
+                  UPI ID or your delivery address" — and the request form asks
+                  for an address in as many words. The payment claim stands on
+                  both routes (marketplace checkout is theirs; a direct order
+                  is paid on a link we send afterwards), so it is kept and the
+                  address exception is stated rather than buried. */}
               <p className="mt-4">
-                We do not collect payment details at any point: the purchase happens on{' '}
-                {sellersOr()}, and we are not given your card, your UPI ID or your delivery address.
+                We do not collect payment details at any point. On a marketplace the purchase
+                happens on {sellersOr()}; on a direct order we send you a payment link and the
+                payment is taken by the payment provider, not by this website. Either way we are
+                never given your card number or your UPI ID.
                 {ACCOUNTS_ENABLED
                   ? ' We never ask for a password either. Signing in sends a six-digit code to your email address and that is the whole of it — there is no password for us to store or for anyone to steal.'
                   : ''}
+              </p>
+              <p className="mt-4">
+                We are given a delivery address in one case only: when you type one into the
+                request form in order to have a unit sent to you. We are not given your address by{' '}
+                {sellersOr()}.
               </p>
 
               <H2 id="how-we-use-it" />
@@ -380,6 +426,19 @@ export default function PrivacyPage() {
                 <li>
                   To register a unit&rsquo;s warranty, to assess a claim against it, and to arrange
                   the repair or replacement that follows.
+                </li>
+                {/* THE PURPOSE, STATED AS NARROWLY AS THE FORM PROMISES IT.
+                    The consent line under the mobile field in
+                    components/buy/RequestSheet says "we'll use your number
+                    only to help you with this order", and this bullet is that
+                    same promise in the policy. It must not quietly widen into
+                    marketing: there is no opt-in on that form, so there is no
+                    consent for one. */}
+                <li>
+                  To act on a direct order request: to telephone you about it, to send you a
+                  payment link, and to deliver the unit to the address you gave. We do not add a
+                  number given on that form to any marketing list, and we do not message you about
+                  anything other than that order.
                 </li>
                 {ACCOUNTS_ENABLED && (
                   <li>
@@ -491,9 +550,12 @@ export default function PrivacyPage() {
                   hosts our support inbox and the Google Sheet our support team works from. Warranty
                   registrations and claims are written to that sheet — your name, email address,
                   mobile number, where you bought the unit, your invoice number, the purchase date and the
-                  serial number. Access to it is limited to named members of the BluNeuron team; it
-                  is not shared by link and is not public. Google processes this under its own
-                  privacy policy and does not use it for anything of its own.
+                  serial number. Direct order requests are written to a separate tab of the same
+                  sheet — your name, mobile number, optional email address and delivery address,
+                  plus the page you were on and how you arrived. Access to it is limited to named
+                  members of the BluNeuron team; it is not shared by link and is not public. Google
+                  processes this under its own privacy policy and does not use it for anything of
+                  its own.
                 </li>
                 {ACCOUNTS_ENABLED && (
                   <li>
@@ -531,6 +593,25 @@ export default function PrivacyPage() {
                 <li>
                   <strong className="font-semibold text-white">Support and contact messages:</strong>{' '}
                   for as long as needed to resolve the matter and handle any follow-up.
+                </li>
+                {/* NINETY DAYS, AND IT IS A COMMITMENT RATHER THAN AN
+                    ASPIRATION — so it is written as a period with a start
+                    point ("from your last contact with us") rather than as
+                    "we delete these periodically", which is unenforceable and
+                    tells a reader nothing.
+
+                    A request that BECAME an order is excluded, and has to be:
+                    at that point the address is part of a sale we invoiced,
+                    and tax law requires us to keep the invoice regardless of
+                    what this paragraph says. */}
+                <li>
+                  <strong className="font-semibold text-white">
+                    Direct order requests that did not become orders:
+                  </strong>{' '}
+                  for 90 days from your last contact with us about the request, and then deleted.
+                  If you ask us to stop and delete it sooner, we do — email <Mail />. Where a
+                  request did become an order, the order record is kept as a sale record for as
+                  long as tax and accounting law requires.
                 </li>
                 <li>
                   <strong className="font-semibold text-white">{CLUB.name} membership:</strong> for

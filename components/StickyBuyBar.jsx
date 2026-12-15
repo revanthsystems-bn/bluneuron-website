@@ -8,8 +8,8 @@ import NotifyButton from './NotifyButton';
 import { NOTIFY_SOURCES } from '@/lib/web3forms';
 import { COMMERCE_ENABLED } from '@/lib/launch';
 import { BRAND } from '@/lib/iriz';
-import BuyButton from '@/components/buy/BuyButton';
-import { MARKETPLACE, SHOW_BUY, formatInr } from '@/lib/site-config';
+import RequestButton from '@/components/buy/RequestButton';
+import { DIRECT_OFFER, SHOW_BUY } from '@/lib/site-config';
 
 // Mobile-only sticky bottom bar, shown once the user scrolls past the hero —
 // the same pattern most consumer-hardware product pages use. Desktop already
@@ -35,20 +35,39 @@ export default function StickyBuyBar() {
           className="fixed inset-x-0 bottom-0 z-50 border-t border-border-subtle bg-black/95 px-4 py-3 backdrop-blur-glass lg:hidden"
         >
           {SHOW_BUY ? (
-            /* Marketplace selling: the bar carries the price and ONE action,
-               which opens the buy sheet. Not the two marketplace buttons
-               themselves — a 390px bar cannot hold a price plus two labelled
-               buttons without truncating all three, and choosing a marketplace
-               is a decision that needs the fulfilment note next to it, which
-               is exactly what the sheet provides. See components/buy. */
+            /* THE BAR LEADS WITH THE DIRECT PRICE AND OPENS THE REQUEST FLOW.
+
+               It used to show MARKETPLACE.priceInr and open the buy sheet.
+               Both halves had to change together: the bar has room for ONE
+               price and ONE action, so showing the marketplace price beside a
+               button that starts a direct order would quote ₹16,999 for a
+               ₹13,999 request — and showing the direct price beside a button
+               that opens a store picker would do the reverse.
+
+               So it carries the direct offer, whole: `DIRECT_OFFER.stickyLabel`
+               ("₹13,999 direct", built from DIRECT_PRICE_INR so it cannot
+               drift) over "best price" as the second line, and the button
+               opens the same three-step flow the blue card does.
+
+               THE MARKETPLACES ARE NOT LOST FROM THIS SURFACE. The bar only
+               appears once the hero is scrolled past, on a page whose buy card
+               — with both store buttons and their ₹16,999 — is below it. The
+               bar is a shortcut back to the cheapest action, not a replacement
+               for the choice.
+
+               "Request" ALONE ON THE BUTTON, not "Request at ₹13,999": the
+               price is already in the same bar, two inches away, and a 360px
+               row cannot hold it twice without truncating the label. */
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-white">
-                  {formatInr(MARKETPLACE.priceInr)}
+                  {DIRECT_OFFER.stickyLabel}
                 </p>
-                <p className="truncate text-xs text-white/50">{MARKETPLACE.priceNote}</p>
+                <p className="truncate text-xs text-white/50">Best price · we call you</p>
               </div>
-              <BuyButton className="btn-primary shrink-0 whitespace-nowrap px-5 py-2.5 text-xs" />
+              <RequestButton className="btn-primary shrink-0 whitespace-nowrap px-5 py-2.5 text-xs">
+                Request
+              </RequestButton>
             </div>
           ) : COMMERCE_ENABLED ? (
             <div className="flex items-center justify-between gap-3">
