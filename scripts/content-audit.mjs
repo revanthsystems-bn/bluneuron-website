@@ -38,8 +38,14 @@ const ROUTES = [
  * worth watching for.
  */
 const FACTS = [
-  { name: 'Screen size range', right: /35\s*["”″]?\s*[-–—]\s*200\s*["”″]/i, wrong: [/\b40\s*["”″]?\s*[-–—]\s*200/i, /\b30\s*["”″]?\s*[-–—]\s*200/i] },
-  { name: 'Throw distance', right: /0\.9\s*m\s*[-–—]\s*5\s*m/i, wrong: [/1\s*m\s*[-–—]\s*5\s*m/i] },
+  // 40"–200" OVER 1.0m–5.1m AT 1.15:1 SINCE 20 DECEMBER 2026, and the old
+  // figures sit in `wrong` for exactly the reason this list exists: 35"–200"
+  // over 0.9m–5m at a 1:1 ratio is what this repo carried for months, so it is
+  // the thing most likely to come back. The THROW GEOMETRY block in lib/iriz.js
+  // says why it changed.
+  { name: 'Screen size range', right: /40\s*["”″]?\s*[-–—]\s*200\s*["”″]/i, wrong: [/\b35\s*["”″]?\s*[-–—]\s*200/i, /\b30\s*["”″]?\s*[-–—]\s*200/i] },
+  { name: 'Throw distance', right: /1\.0\s*m\s*[-–—]\s*5\.1\s*m/i, wrong: [/0\.9\s*m\s*[-–—]\s*5\s*m/i] },
+  { name: 'Throw ratio', right: /1\.15\s*:\s*1/i, wrong: [/(?<![\d.])1\s*:\s*1\b/i] },
   { name: 'Brightness', right: /500\s*(true\s*)?ANSI/i, wrong: [/\b(600|800|1000|1200)\s*ANSI/i] },
   { name: 'Operating system', right: /Android\s*14/i, wrong: [/Android\s*1[0-3]\b/i, /Google\s*TV/i] },
   { name: 'Speaker', right: /5\s*W\b/i, wrong: [/\b(3|8|10)\s*W\s*(mono|speaker)/i] },

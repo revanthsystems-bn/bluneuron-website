@@ -1,7 +1,13 @@
 import Image from 'next/image';
 import Reveal from './Reveal';
 import CountUp from './CountUp';
-import { MEDIA } from '@/lib/iriz';
+import {
+  MEDIA,
+  SCREEN_MAX_IN,
+  SCREEN_MIN_IN,
+  THROW_RATIO_LABEL,
+  throwDistanceLabel,
+} from '@/lib/iriz';
 
 /**
  * Under the Hood — two spec boards over three stat tiles.
@@ -11,7 +17,7 @@ import { MEDIA } from '@/lib/iriz';
  * render. The two boards below already state every one of those, in the
  * manufacturer's own artwork and in more detail than a three-word tile could:
  * 02-spec-sheet carries native 1080P, 3.5" LTPS LCD, Allwinner H723, auto
- * focus, 0.9-5m, 35-200", and 1:1; 07-latency carries the 0.004s lockup. The
+ * focus, 1.0-5.1m, 40-200", and 1.15:1; 07-latency carries the 0.004s lockup. The
  * tiles were the same claims a second time, smaller.
  *
  * THE "AUTO FOCUS" IN THAT LIST AND IN THE ALT TEXT BELOW IS CORRECT, and was
@@ -98,10 +104,14 @@ const BOARDS = [
     // to row 0 at the top and a centred crop would eat 27px of it.
     className: 'board-spec aspect-[750/644]',
     imgClass: 'object-top',
+    // The figures are read from lib/iriz.js, not typed, so the alt text and
+    // the board's own pixels are regenerated from one source — see
+    // design-src/images/spec-sheet.html, which draws this PNG.
     alt:
       'IRIZ specification board: native 1080P (1920×1080) resolution, 3.5-inch LTPS LCD display '
-      + 'technology, Allwinner H723 chipset, auto focus, 0.9m–5m projection distance, 35–200 inch '
-      + 'projection size, and a 1:1 throw ratio.',
+      + `technology, Allwinner H723 chipset, auto focus, ${throwDistanceLabel(SCREEN_MIN_IN)}m–`
+      + `${throwDistanceLabel(SCREEN_MAX_IN)}m projection distance, ${SCREEN_MIN_IN}–${SCREEN_MAX_IN} inch `
+      + `projection size, and a ${THROW_RATIO_LABEL} throw ratio.`,
   },
   {
     src: MEDIA.detail.latency,

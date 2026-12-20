@@ -23,6 +23,7 @@
     "test:codegs": "node scripts/test-codegs.mjs",
     "test:invoice": "node scripts/test-invoice-no.mjs",
     "test:serial": "node scripts/test-warranty-serial.mjs",
+    "test:throw": "node scripts/test-throw-spec.mjs",
     "test:club": "node scripts/test-club-flow.mjs",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "preview:upload": "opennextjs-cloudflare build && wrangler versions upload",

@@ -20,18 +20,25 @@
 /*
  * REPLACES public/media/iriz/detail/02-spec-sheet.png  (750 x 698)
  *
- * WHAT WAS WRONG WITH THE ORIGINAL. One figure: it printed "35-200 Inch" as
- * the projection size. The retail box says 40"-200", and so do SPECS and
- * FULL_SPEC_SHEET in lib/iriz.js.
+ * WHAT WAS WRONG WITH THE ORIGINAL. Three figures, all on the bottom row:
+ * it printed "35-200 Inch" as the projection size, "0.9M-5M" as the
+ * projection distance, and "1:1" as the throw ratio. The retail box says
+ * 40"-200", and since 20 December 2026 so do SPECS and FULL_SPEC_SHEET in
+ * lib/iriz.js, over 1.0m-5.1m at a 1.15:1 ratio. The distance figures follow
+ * from the ratio rather than being chosen — see the THROW GEOMETRY block in
+ * lib/iriz.js, which is the source all three are taken from.
  *
- * THE AUTO FOCUS TILE IS ALSO GONE, for the same reason the figure left the
- * copy: the carton's Correction row reads "4pt Auto Keystone" and names no
- * focus behaviour at all, so the site may not claim one. The bottom row is
- * three tiles now rather than four.
+ * THE AUTO FOCUS TILE STAYS, and this note used to say the opposite. It was
+ * dropped here on the reading that the carton's Correction row says "4pt Auto
+ * Keystone" and names no focus behaviour, so the site could not claim one.
+ * The product owner CONFIRMED AUTO FOCUS on 30 October 2026, FULL_SPEC_SHEET
+ * has carried a Focus row since, and components/TechSpecs reads auto focus
+ * out of this board in its alt text — so a bottom row without the tile would
+ * be a board the alt text describes wrongly. Four tiles, as the original had.
  *
  * Everything else is carried over unchanged, because every other figure on
- * it already matched the box: native 1080P (1920x1080), 3.5" LTPS LCD,
- * Allwinner H723, 0.9M-5M, and a 1:1 throw ratio.
+ * it already matched the box: native 1080P (1920x1080), 3.5" LTPS LCD and
+ * Allwinner H723.
  *
  * The original was also a photo-composite — a macro of a blue flower behind
  * the resolution tile, a prism graphic, a chip render. Those are stock
@@ -91,7 +98,7 @@ body {
 }
 
 /* ---- Bottom row: the four figures -------------------------------- */
-.four { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
 .f { padding: 20px 18px; text-align: center; display: flex; flex-direction: column; justify-content: center; }
 .f .n { font-size: 25px; font-weight: 700; letter-spacing: -.02em; line-height: 1.12; }
 .f .n.sm { font-size: 21px; }
@@ -120,10 +127,12 @@ body {
 </div>
 
 <div class="four" style="flex:1">
-  <div class="tile f"><div class="n">0.9&ndash;5 m</div><p>Projection distance</p></div>
-  <!-- 40"-200", not the original's "35-200 Inch". See the note at the top. -->
-  <div class="tile f"><div class="n">40&Prime;&ndash;200&Prime;</div><p>Projection size</p></div>
-  <div class="tile f"><div class="n">1 : 1</div><p>Throw ratio</p></div>
+  <!-- All three off the THROW GEOMETRY block in lib/iriz.js, not the
+       original's "0.9M-5M", "35-200 Inch" and "1:1". See the note at the top. -->
+  <div class="tile f"><div class="n sm">Auto<br>Focus</div><p>Runs on movement</p></div>
+  <div class="tile f"><div class="n sm">1.0&ndash;5.1 m</div><p>Projection distance</p></div>
+  <div class="tile f"><div class="n sm">40&Prime;&ndash;200&Prime;</div><p>Projection size</p></div>
+  <div class="tile f"><div class="n sm">1.15 : 1</div><p>Throw ratio</p></div>
 </div>
 
 </body>

@@ -4,6 +4,7 @@ import PageHero from '@/components/PageHero';
 import Reveal from '@/components/Reveal';
 import {
   FULL_SPEC_SHEET, BOX_CONTENTS, SHOW_PENDING_SPECS, MEDIA, THROW_RANGE,
+  THROW_RATIO_LABEL, throwDistanceLabel, SCREEN_MIN_IN, SCREEN_MAX_IN,
   PRODUCT_SHOT, productPlate,
 } from '@/lib/iriz';
 import { ROUTES } from '@/lib/routes';
@@ -66,7 +67,11 @@ const HEADLINE = [
     value: `${THROW_RANGE.max.size}"`,
     unit: `Max, at ${THROW_RANGE.max.distance}m`,
   },
-  { row: 'Throw Ratio', value: '1:1', unit: `${THROW_RANGE.min.distance}m-${THROW_RANGE.max.distance}m` },
+  {
+    row: 'Throw Ratio',
+    value: THROW_RATIO_LABEL,
+    unit: `${throwDistanceLabel(SCREEN_MIN_IN)}m-${throwDistanceLabel(SCREEN_MAX_IN)}m`,
+  },
 ];
 
 export const metadata = pageMetadata({

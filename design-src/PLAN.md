@@ -114,11 +114,18 @@ rendered to 2x with `design-src/render.mjs`, using real photos from
 | File | Why it has to go | Replacement |
 |---|---|---|
 | `detail/11-apps-10000.png` | Google TV home screen; Netflix, Disney+, Prime Video, Spotify, YouTube and Play marks; AI-garbled film posters | Generic Android launcher, generic tiles, no third-party marks |
-| `detail/09-screen-size.png` | Screen ladder starts at **35"**; sub-head says "1.4–5 meters" | Ladder 40"–200", distance 0.9–5m |
-| `detail/02-spec-sheet.png` | Prints "**35-200 Inch** Projection Size" | 40"–200" |
+| `detail/09-screen-size.png` | Screen ladder starts at **35"**; sub-head says "1.4–5 meters" | Ladder 40"–200" at 1.0/1.9/3.2/5.1 m — **shipped 20 Dec 2026** |
+| `detail/02-spec-sheet.png` | Prints "**35-200 Inch** Projection Size", "0.9M-5M" and "1:1" | 40"–200", 1.0–5.1 m, 1.15:1 — **shipped 20 Dec 2026** |
 
 Same canvas size and visual weight in each case, so no layout changes
 downstream.
+
+Both boards were re-rendered on 20 December 2026, at 1x rather than the 2x
+above — the canvas sizes in `images/*.html` ARE the output pixel sizes, so
+a 2x render would double them. The distances changed with them: the
+replacement plan here said "0.9–5m", which was the figure the site carried
+at the time and which turned out to be the wrong reading of the throw
+ratio. See the THROW GEOMETRY block in `lib/iriz.js`.
 
 **Flagged, not actioned without a decision:**
 - `detail/06-chipset.png` carries the Android robot mark beside "Android 14.0

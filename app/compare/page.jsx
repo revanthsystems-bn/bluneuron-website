@@ -2,7 +2,7 @@ import PageShell from '@/components/PageShell';
 import PageHero from '@/components/PageHero';
 import ComparisonTable from '@/components/ComparisonTable';
 import Reveal from '@/components/Reveal';
-import { COMPARISON, MEDIA } from '@/lib/iriz';
+import { COMPARISON, MEDIA, THROW_DISTANCE_LABEL } from '@/lib/iriz';
 import { pageMetadata } from '@/lib/seo';
 
 export const metadata = pageMetadata({
@@ -27,7 +27,10 @@ export const metadata = pageMetadata({
 const EXTRA_ROWS = [
   { label: 'Apps', icon: 'apps', iriz: 'Installed over Wi-Fi, on the device', other: 'Sideloading required, if supported' },
   { label: 'Chipset', icon: 'chip', iriz: 'Allwinner H723, Quad-core Cortex-A53', other: 'Often unnamed/unspecified' },
-  { label: 'Projection Distance', icon: 'distance', iriz: '0.9m – 5m', other: 'Varies, often more restrictive' },
+  // Read from lib/iriz.js rather than typed: this row and FULL_SPEC_SHEET's
+  // "Projection Distance" are the same fact on two pages, and they drifted
+  // apart once already.
+  { label: 'Projection Distance', icon: 'distance', iriz: THROW_DISTANCE_LABEL, other: 'Varies, often more restrictive' },
 ];
 
 export default function ComparePage() {

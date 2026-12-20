@@ -85,44 +85,49 @@ referenced from a file under `./app` or `./components` or Tailwind
 tree-shakes them; that is why `TILE` holds the class names rather than
 `lib/iriz.js`.
 
-## Printed claims on `09-screen-size.png`
+## Printed claims on `09-screen-size.png` — SETTLED, AND THE BOARD IS GONE
 
-Recorded here because the board is live again and these are claims a visitor
-reads off the ARTWORK, not off alt text. **Nothing was changed to match** —
-this is a record, not a reconciliation.
+**This section is history as of 20 December 2026.** The supplier artwork it
+describes is no longer in `public/`: `09-screen-size.png` and
+`02-spec-sheet.png` were both re-rendered from `design-src/images/` with the
+corrected figures, so nothing below is on a live page any more.
 
-| What the board prints | What else says | Status |
-|---|---|---|
-| Minimum screen **35"** | `FULL_SPEC_SHEET` says `35" – 200"`; the **printed carton says `40 - 200.00 inches`** | board agrees with the site; **the BOX is the one to change** — see below |
-| Headline **"1.4–5 meters optimal projection distance"** | the board's OWN distance scale beneath it reads `0.9m, 1.5m, 2.5m, 5m`, and `FULL_SPEC_SHEET` says `0.9m – 5m` | the board contradicts itself |
-| Throw ratio **1:1** | `FULL_SPEC_SHEET` > Throw Ratio | match |
+What the supplier boards printed, and what each one is now:
 
-The `75'` label on the third screen uses a single prime (feet) where the
-other three use a double prime (inches). A typo in the artwork.
+| What the board printed | Now |
+|---|---|
+| Minimum screen **35"** | **40"** — the carton was right, see below |
+| Headline **"1.4–5 meters optimal projection distance"** | **1.0–5.1 metres**, and the scale beneath it agrees with the headline for the first time |
+| Distance scale `0.9m, 1.5m, 2.5m, 5m` against `35/75/125/200` | `1.0m, 1.9m, 3.2m, 5.1m` against `40/75/125/200` — one ratio at every rung, not four |
+| Throw ratio **1:1** | **1.15:1** |
+| `02-spec-sheet.png`'s `35-200 Inch` / `0.9M-5M` / `1:1` | `40"–200"` / `1.0–5.1 m` / `1.15 : 1` |
 
-## THE RETAIL BOX PRINTS `40 - 200.00 inches` AND MUST BE CORRECTED
+The `75'` label on the third screen used a single prime (feet) where the
+other three used a double prime (inches). A typo in the supplier artwork,
+and not reproduced in the redraw.
 
-**Confirmed by the product owner on 30 Oct 2026: the screen size range is
-35" – 200".** The site states that everywhere, `02-spec-sheet.png` prints
-`35-200 Inch`, and `09-screen-size.png` plots 35" at 0.9 m. The printed
-carton is the only source that disagrees, and it is the one that is wrong.
+## THE RETAIL BOX WAS RIGHT. THE SITE WAS WRONG, AND HAS BEEN CORRECTED.
 
-**Action: correct the carton artwork to `35 - 200 inches` at the next print
-run.** Until then the discrepancy is visible to customers in two places and
-neither is fixable from this repository:
+**Reversed on 20 December 2026.** This section used to read "THE RETAIL BOX
+PRINTS `40 - 200.00 inches` AND MUST BE CORRECTED", and instructed the next
+person not to "fix" the mismatch by changing the site to 40". That
+instruction is withdrawn. It is the one that was wrong.
 
-- the photograph `public/media/iriz/product/iriz-with-box.jpg`, whose box
-  panel reads `40" - 200"` and which is rendered on `/`, `/about`,
-  `/shop/iriz` and `/where-to-buy`;
-- the physical box in the customer's hands.
+The geometric note at the bottom of the old section had it, and was filed as
+a curiosity rather than acted on: **a throw ratio conventionally relates
+projection distance to screen WIDTH, not to the diagonal.** The 35" figure
+read it as the diagonal, which is what made the whole ladder internally
+inconsistent — 0.9/1.5/2.5/5 m against 35/75/125/200" is four different
+ratios, not one. Read against width at 1.15:1, the range is **40" – 200"
+over 1.0 m – 5.1 m**, which is what the carton has printed all along.
 
-Do not "fix" this by editing the photograph or by changing the site to 40".
-The site is right. `iriz-box-front.png` above is the printed-spec reference
-to check the new artwork against, and this note is what tells the next person
-that the mismatch is known and which side is authoritative.
+**No carton reprint is needed, and nothing in the photographs is wrong.**
+`public/media/iriz/product/iriz-with-box.jpg` shows a box panel reading
+`40" - 200"` on `/`, `/about`, `/shop/iriz` and `/where-to-buy`, and it now
+agrees with every number on the site. `iriz-box-front.png` above remains the
+printed-spec reference.
 
-A geometric note, because it is the thing that makes 40" look defensible: a
-1:1 throw ratio conventionally relates projection distance to screen WIDTH,
-which at 0.9 m gives roughly a 40" diagonal on a 16:9 screen. The 35" figure
-treats the distance as the diagonal. Both readings exist in the supplied
-material; the product owner's confirmation is what settles it at 35".
+What changed instead: `SCREEN_MIN_IN`, `SCREEN_MAX_IN` and `THROW_RATIO` in
+`lib/iriz.js` are now the single source every surface derives from, and the
+two boards that had the old figures burned into their pixels were re-rendered
+from `design-src/images/`. See the THROW GEOMETRY block in `lib/iriz.js`.

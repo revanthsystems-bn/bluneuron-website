@@ -6,9 +6,13 @@ import Reveal from './Reveal';
 import { THROW_RANGE } from '@/lib/iriz';
 
 /**
- * The projected image growing from 35" to 200" as you scroll — the hard-number
+ * The projected image growing from 40" to 200" as you scroll — the hard-number
  * beat between the lens tunnel and the spec table, and the thing the table's
- * "Throw Ratio 1:1 · 0.9m–5m" row only states in the abstract.
+ * "Throw Ratio 1.15:1 · 1.0m–5.1m" row only states in the abstract.
+ *
+ * NOT ONE FIGURE IS TYPED IN THIS FILE. Both endpoints come from THROW_RANGE,
+ * which derives them from SCREEN_MIN_IN / SCREEN_MAX_IN / THROW_RATIO in
+ * lib/iriz.js — so the dial starts where the spec sheet says it starts.
  *
  * Ported from the teaser's ScreenScale. The LOGIC is the part worth keeping:
  *
@@ -115,8 +119,8 @@ export default function ThrowRange() {
               </p>
               <span className="sr-only">
                 Screen size against projection distance, from{' '}
-                {THROW_RANGE.min.size} inches at {THROW_RANGE.min.distance} metres to{' '}
-                {THROW_RANGE.max.size} inches at {THROW_RANGE.max.distance} metres.
+                {THROW_RANGE.min.size} inches at about {THROW_RANGE.min.distance} metre to{' '}
+                {THROW_RANGE.max.size} inches at about {THROW_RANGE.max.distance} metres.
               </span>
             </div>
           </Reveal>

@@ -1,5 +1,5 @@
 import Reveal from './Reveal';
-import { BRAND, THROW_RANGE } from '@/lib/iriz';
+import { BRAND, THROW_RANGE, THROW_RATIO_LABEL } from '@/lib/iriz';
 
 /**
  * "Why IRIZ" — design L, "light beam": a centred header standing in a soft
@@ -83,11 +83,12 @@ const CARDS = [
     source: 'Optics & Display > Native Resolution: "1080P (1920×1080)"',
   },
   {
-    // Read from THROW_RANGE, not typed: the note over it in lib/iriz.js lists
-    // five places the screen-size range is written out and warns they must
-    // agree. This is a sixth consumer, not a sixth copy.
+    // Read from THROW_RANGE and THROW_RATIO_LABEL, not typed. The note over
+    // THROW_RANGE in lib/iriz.js used to LIST the places the range was written
+    // out and warn that they must agree; they are all derivations of the
+    // THROW GEOMETRY constants now, and this is one of them.
     stat: `${THROW_RANGE.max.size}″`,
-    unit: '1:1 throw',
+    unit: `${THROW_RATIO_LABEL} throw`,
     title: `${THROW_RANGE.min.size} to ${THROW_RANGE.max.size} inches`,
     body: 'Step back for a bigger picture.',
     source: 'Throw & Screen > Screen Size Range + Throw Ratio',
@@ -145,10 +146,14 @@ const POINTS = [
     heading: 'Screen size is just a question of where you put it',
     body: [
       // THROW_RANGE.line leads, and the sentence before it is NOT a
-      // restatement of it: that line already says "a 1:1 throw ratio", so an
+      // restatement of it: that line already names the throw ratio, so an
       // opening sentence explaining the ratio put the same fact on the page
       // twice in forty words.
-      `${THROW_RANGE.line} At ${THROW_RANGE.min.distance} m that is roughly ${THROW_RANGE.min.size} inches of picture; at ${THROW_RANGE.max.distance} m, up to ${THROW_RANGE.max.size} inches.`,
+      //
+      // "about", on both distances, because they are the ratio's arithmetic
+      // rounded to the tenth — 40" lands at 1.02 m and 200" at 5.09 m — and a
+      // bare figure reads as a measurement rather than a guide.
+      `${THROW_RANGE.line} At about ${THROW_RANGE.min.distance} m that is roughly ${THROW_RANGE.min.size} inches of picture; at about ${THROW_RANGE.max.distance} m, up to ${THROW_RANGE.max.size} inches.`,
       'In practice that makes the room the control. Pull the unit back along a coffee table for a bigger picture, push it forward for a brighter, tighter one — no lens swap, no settings, no calculator.',
     ],
   },

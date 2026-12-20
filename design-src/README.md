@@ -47,8 +47,15 @@ missing photo fails loudly instead of rendering a hole.
 - **Only real photography.** Every product image must come from
   `public/media/`. Nothing here invents a render of the product.
 - **Only claims the retail box makes.** 40"–200", 500 ANSI lumens, native
-  1080p, Android 14, 1:1 throw, 4Ω 5W, AC 90–240V. If the box does not say it,
+  1080p, Android 14, 4Ω 5W, AC 90–240V. If the box does not say it,
   it does not go in an image.
+- **The throw ratio and the distances are not the box's.** The carton prints
+  the screen range and no ratio, so `1.15:1` and the `1.0 m – 5.1 m` scale
+  come from `SCREEN_MIN_IN` / `SCREEN_MAX_IN` / `THROW_RATIO` in
+  `lib/iriz.js` — the THROW GEOMETRY block there is the source, and every
+  distance in an image is its arithmetic, never a chosen number. Change a
+  figure there and the two boards in `images/` must be recomputed and
+  re-rendered: nothing binds them automatically.
 - **No third-party marks.** No Google TV, no Hey Google, no Netflix, Disney+,
   Prime Video, Spotify, YouTube or Play. An Android launcher drawn here uses
   generic tiles.

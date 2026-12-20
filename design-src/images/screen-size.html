@@ -22,19 +22,25 @@
  *
  * WHAT WAS WRONG WITH THE ORIGINAL. Its screen ladder started at 35", and
  * its sub-head read "1.4-5 meters optimal projection distance". The retail
- * box prints 40"-200", and SPECS / FULL_SPEC_SHEET in lib/iriz.js both say
- * 40"-200" over 0.9m-5m. So the picture contradicted the box, the spec table
- * and the scroll dial on the homepage — all three of which agreed with each
- * other.
+ * box prints 40"-200", and SPECS / FULL_SPEC_SHEET in lib/iriz.js now say
+ * 40"-200" over 1.0m-5.1m. So the picture contradicted the box and the spec
+ * table, and contradicted its own distance scale into the bargain.
  *
  * It was also internally inconsistent: it stepped 35/75/125/200 against
- * 0.9/1.5/2.5/5m, which is not a 1:1 throw at any of those points (1.5m ->
- * 75" implies 50"/m; 5m -> 200" implies 40"/m).
+ * 0.9/1.5/2.5/5m, which is not a throw ratio at all — it is four different
+ * ones (1.5m -> 75" implies 50"/m; 5m -> 200" implies 40"/m).
  *
- * WHAT THIS DRAWS. The ladder rebuilt from the rule the site already states
- * in THROW_RANGE — a 1:1 throw, roughly 40 inches of diagonal per metre —
- * so 0.9m -> 40", 2.5m -> 100", 5m -> 200". Every figure on this board now
- * matches the box and the spec sheet.
+ * WHAT THIS DRAWS, AS OF 20 DECEMBER 2026. The ladder rebuilt from the rule
+ * lib/iriz.js states in one place: a 1.15:1 throw ratio against picture
+ * WIDTH, which on a 16:9 screen is diagonal x 0.8716. That gives 40" at
+ * 1.0 m, 75" at 1.9 m, 125" at 3.2 m and 200" at 5.1 m — the same four rungs
+ * the alt text in HIGHLIGHT_BOARDS reads out, and the same figures as the
+ * spec sheet, the scroll dial and the printed carton.
+ *
+ * EVERY DISTANCE HERE IS THAT ARITHMETIC, not a chosen number. Change the
+ * ratio or an endpoint in lib/iriz.js and this file has to be recomputed and
+ * re-rendered with it; there is no binding between the two, which is why the
+ * figures are spelled out in this comment for the next person to check.
  *
  * The screen rectangles are sized in proportion to their diagonals, so the
  * picture is to scale rather than decorative.
@@ -165,30 +171,34 @@ body {
 
 <div class="head">
   <h1><em>200"</em> screen<br>projection display</h1>
-  <p>0.9&ndash;5 metres projection distance</p>
-  <div class="badge">Throw Ratio 1 : 1</div>
+  <p>1.0&ndash;5.1 metres projection distance</p>
+  <div class="badge">Throw Ratio 1.15 : 1</div>
 </div>
 
 <div class="stage">
-  <!-- Widths are proportional to the diagonals: 40 / 100 / 200 inches, drawn
-       at 134 / 335 / 670 px so the picture is to scale. Heights follow 16:9. -->
-  <div class="scr big"  style="width:640px; height:360px; bottom:0;"><span class="tag">200&Prime;</span></div>
-  <div class="scr"      style="width:320px; height:180px; bottom:0;"><span class="tag">100&Prime;</span></div>
+  <!-- Widths are proportional to the diagonals: 40 / 75 / 125 / 200 inches,
+       drawn at 128 / 240 / 400 / 640 px so the picture is to scale. Heights
+       follow 16:9. Largest first, so the smaller rungs paint over it. -->
+  <div class="scr big"   style="width:640px; height:360px; bottom:0;"><span class="tag">200&Prime;</span></div>
+  <div class="scr"       style="width:400px; height:225px; bottom:0;"><span class="tag">125&Prime;</span></div>
+  <div class="scr"       style="width:240px; height:135px; bottom:0;"><span class="tag">75&Prime;</span></div>
   <div class="scr small" style="width:128px; height:72px;  bottom:0;"><span class="tag">40&Prime;</span></div>
 </div>
 
 <div class="axis">
   <!-- Ticks sit under each screen's right edge, so the distance reads as
-       "step back to here and the picture is this wide". -->
-  <span class="tick" style="left:128px"><span>0.9m</span></span>
-  <span class="tick" style="left:320px"><span>2.5m</span></span>
-  <span class="tick" style="left:640px"><span>5m</span></span>
+       "step back to here and the picture is this wide". Each figure is
+       diagonal x 0.8716 x 0.0254 x 1.15, to the tenth of a metre. -->
+  <span class="tick" style="left:128px"><span>1.0m</span></span>
+  <span class="tick" style="left:240px"><span>1.9m</span></span>
+  <span class="tick" style="left:400px"><span>3.2m</span></span>
+  <span class="tick" style="left:640px"><span>5.1m</span></span>
 </div>
 
 <div class="unit"><img src="../old/iriz-cutout.png" alt=""></div>
 
-<!-- The three figures restated, all off the retail box. -->
-<div class="foot">1 : 1 throw &middot; 0.9&ndash;5 m &middot; 40&Prime;&ndash;200&Prime;</div>
+<!-- The three figures restated. The screen range is the carton's own. -->
+<div class="foot">1.15 : 1 throw &middot; 1.0&ndash;5.1 m &middot; 40&Prime;&ndash;200&Prime;</div>
 
 </body>
 </html>
