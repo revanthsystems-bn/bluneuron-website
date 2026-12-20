@@ -556,19 +556,9 @@
     );
   }
 
-  /* 09-screen-size.png — RE-SAMPLED 20 DECEMBER 2026, when the board was
-     redrawn from design-src/images/screen-size.html to carry 40"-200" over
-     1.0m-5.1m at a 1.15:1 throw. It is no longer pure black: the redraw's
-     ground is the site's own radial, so the side strips run a near-black
-     blue that lightens toward the headline.
-     0% #090c11  10% #0a0d12  25% #090c11  40% #070a0f  55% #05080d
-     70%-100% #05070b */
+  /* 09-screen-size.png — #000000 at every sampled height. */
   .img-field-screen {
-    background-image: linear-gradient(
-      180deg,
-      #090c11 0%, #0a0d12 10%, #090c11 25%, #070a0f 40%,
-      #05080d 55%, #05070b 70%, #05070b 100%
-    );
+    background-image: linear-gradient(180deg, #000000 0%, #000000 100%);
   }
 
   /* 08-keystone.png — NOT pure black. The room photograph runs to the
@@ -804,14 +794,13 @@
    * Each board tile is locked to its own image's aspect ratio and the
    * image covers it, so none of this is on screen once the art has
    * loaded. It is what shows while a lazy image is still in flight, and
-   * it is near-black because that is what both files actually are where
-   * it would be seen. Sampled, not guessed:
+   * it is black because that is what both files actually are where it
+   * would be seen. Sampled, not guessed:
    *
-   *   02-spec-sheet.png   near-black blue, #0a0d13 at the top edge
-   *                       settling to #05070b from the midpoint down —
-   *                       the redraw's own radial ground. The supplier
-   *                       artwork this replaced ran ~#5b6276 along the
-   *                       top, a steel grey that was part of the ART.
+   *   02-spec-sheet.png   #000000 along the whole bottom edge and both
+   *                       bottom corners; the top edge runs ~#5b6276,
+   *                       a steel grey that is part of the ARTWORK, not
+   *                       a ground.
    *   07-latency.png      #000000 at every sampled height.
    *
    * The old rule painted that #5b6276 top edge as a tile gradient
@@ -829,20 +818,7 @@
    *
    * Re-sample rather than nudge these if either image is replaced.
    */
-  /* SPLIT 20 DECEMBER 2026. These two shared one rule while both images
-     were pure black at every sampled height. 02-spec-sheet.png was then
-     redrawn from design-src/images/spec-sheet.html and its ground is the
-     site's own radial, so its side strips are a near-black blue:
-     0% #0a0d13  10% #0a0d13  25% #090b11  40% #06090d  55%-100% #05070b.
-     07-latency.png is untouched and is still #000000 throughout. */
-  .board-spec {
-    background-image: linear-gradient(
-      180deg,
-      #0a0d13 0%, #0a0d13 10%, #090b11 25%, #06090d 40%,
-      #05070b 55%, #05070b 100%
-    );
-  }
-
+  .board-spec,
   .board-latency {
     background-image: linear-gradient(180deg, #000000 0%, #000000 100%);
   }

@@ -104,9 +104,11 @@ const BOARDS = [
     // to row 0 at the top and a centred crop would eat 27px of it.
     className: 'board-spec aspect-[750/644]',
     imgClass: 'object-top',
-    // The figures are read from lib/iriz.js, not typed, so the alt text and
-    // the board's own pixels are regenerated from one source — see
-    // design-src/images/spec-sheet.html, which draws this PNG.
+    // The figures are read from lib/iriz.js, not typed, so this alt text and
+    // the board's own pixels cannot drift apart. The board is the SUPPLIER'S
+    // artwork with its three bottom-row values edited in place —
+    // design-src/images/spec-sheet-values.mjs is the edit, and the README
+    // beside it says why it is an edit rather than a redraw.
     alt:
       'IRIZ specification board: native 1080P (1920×1080) resolution, 3.5-inch LTPS LCD display '
       + `technology, Allwinner H723 chipset, auto focus, ${throwDistanceLabel(SCREEN_MIN_IN)}m–`

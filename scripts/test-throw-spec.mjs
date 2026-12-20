@@ -280,27 +280,28 @@ console.log('\nNo retired figure in the JSX of app/ and components/:');
   ok(bad.length === 0, `all ${files.length} files are clean`, bad.join('; '));
 }
 
-/* --- 4c. The two generated boards' sources.
+/* --- 4c. The two boards whose figures are in their PIXELS.
  *
- * design-src/images/*.html is the EDITABLE SOURCE for two PNGs that carry
- * these figures in their pixels. Nothing here can read the PNG, but it can
- * read the HTML it was rendered from — so a board re-rendered from a stale
- * source fails here, and a board whose source was corrected but never
- * re-rendered does not. That second gap is a person's job; the note at the
- * top of each file says so. */
-console.log('\nThe artwork sources carry the current figures:');
+ * `02-spec-sheet.png` and `09-screen-size.png` are the supplier's artwork
+ * with their values edited in place by the two `-values.mjs` scripts in
+ * design-src/images/. Nothing here can read a PNG's text, but it can read
+ * the replacement strings those scripts write — so a script left on a stale
+ * figure fails here. A script corrected but never RE-RUN still passes; that
+ * gap is a person's job and the design-src README says so.
+ *
+ * Only the replacement side is checked. Each script states the string it
+ * replaces as well, because knowing what a number used to be is most of
+ * understanding why it changed. */
+console.log('\nThe two artwork editors write the current figures:');
 {
-  const boards = ['screen-size.html', 'spec-sheet.html'];
-  for (const name of boards) {
+  const editors = {
+    'spec-sheet-values.mjs': ['1.0M-5.1M', '40-200 Inch', '1.15:1'],
+    'screen-size-values.mjs': ['5.1m', '3.2m', '1.9m', '1.0m', '1.15 : 1', '1.0–5.1', '40"'],
+  };
+  for (const [name, expected] of Object.entries(editors)) {
     const src = readFileSync(join(ROOT, 'design-src/images', name), 'utf8');
-    // The <body> only, with HTML comments stripped — the same exemption the
-    // JSX pass makes, for the same reason: the note beside each figure is
-    // there to say what it replaced.
-    const body = src.slice(src.indexOf('<body')).replace(/<!--[\s\S]*?-->/g, ' ');
-    const hits = offences(body);
-    ok(hits.length === 0, `${name} draws no retired figure`, hits.join(', '));
-    ok(body.includes('1.15'), `${name} prints the 1.15:1 ratio`);
-    ok(/5\.1/.test(body), `${name} prints the 5.1 m far distance`);
+    const missing = expected.filter((e) => !src.includes(e));
+    ok(missing.length === 0, `${name} writes every corrected figure`, missing.join(', '));
   }
 }
 

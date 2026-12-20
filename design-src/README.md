@@ -11,9 +11,12 @@ that contradicts the retail box, a Google TV screenshot we have no right to
 publish), there is nothing to edit: the only fix is to open a design tool and
 redraw it, which is why they stayed wrong.
 
-Everything in `images/` is the HTML that generates one of those PNGs. Change
-the markup, re-run the renderer, get a corrected image at the same size and in
-the same style. The fix is a diff.
+`images/` holds the source for those PNGs. Change it, re-run, get a corrected
+image at the same size and in the same style. The fix is a diff.
+
+There are TWO KINDS of source in there, and the difference is the whole
+subject of the next section: an `.html` file REDRAWS an image from nothing,
+and a `-values.mjs` script EDITS the original artwork in place.
 
 ## Layout
 
@@ -26,14 +29,67 @@ design-src/
   images/         sources for real assets in public/media/
 ```
 
+## 02-spec-sheet.png AND 09-screen-size.png ARE THE ORIGINAL ARTWORK
+
+**Both are the supplier's own boards with their VALUES edited, not redraws.**
+This is the thing to know before touching either file.
+
+They were briefly replaced (20 December 2026) by clean redraws built from
+`spec-sheet.html` and `screen-size.html` in this folder. Those redraws were
+correct and legible and they threw away the artwork: the macro photograph
+behind the resolution tile, the prism, the chip render, the four
+photographic screens receding into the perspective floor. **The redraws are
+withdrawn and their two HTML files are deleted** — recover them from git
+history if they are ever wanted (they were last present at `4334473`).
+
+What ships instead is the original PNG with only its numbers changed:
+
+| | was | now |
+|---|---|---|
+| `02-spec-sheet.png` | `0.9M-5M`, `35-200 Inch`, `1:1` | `1.0M-5.1M`, `40-200 Inch`, `1.15:1` |
+| `09-screen-size.png` | `1.4–5 meters`, `Throw Ratio 1 : 1`, `35"`, ticks `0.9/1.5/2.5/5m` | `1.0–5.1 meters`, `Throw Ratio 1.15 : 1`, `40"`, ticks `1.0/1.9/3.2/5.1m` |
+
+The two `-values.mjs` scripts are what made those edits, and they are the
+editable source now. Each one takes the ORIGINAL board as input and writes
+the edited one — so to change a figure again, change the string in the
+script and re-run it against the original, never against the edited file:
+
+```bash
+# recover the untouched originals (they are not in the working tree)
+git show 21d172e:public/media/iriz/detail/02-spec-sheet.png > /tmp/02.png
+git show 21d172e:public/media/iriz/detail/09-screen-size.png > /tmp/09.png
+
+node design-src/images/spec-sheet-values.mjs  /tmp/02.png public/media/iriz/detail/02-spec-sheet.png
+node design-src/images/screen-size-values.mjs /tmp/09.png public/media/iriz/detail/09-screen-size.png
+```
+
+Both scripts END BY COUNTING PIXELS: every pixel they changed must lie
+inside the regions they declare, and the spec board reports zero changed
+anywhere else. That count is the guarantee that "only the values changed"
+is true rather than intended — read it, do not skip it.
+
+**Two things the edits do NOT fix, on purpose.** `09-screen-size.png` is a
+SCALE DIAGRAM whose geometry is the supplier's: the smallest rectangle is
+drawn at 35:200 against the 200" one while now labelled 40", and the tick
+spacing along the floor was never metric. And the third screen's tag reads
+`75'` — a single prime, feet — where the other three use a double prime. All
+three are in the original artwork. Fixing them means moving drawn geometry,
+which is a redraw, which is the thing that was withdrawn.
+
 ## Rendering
+
+Only `apps.html` is still rendered this way; the other two sources in
+`images/` are the `-values.mjs` scripts above, which do not go through
+`render.mjs` at all.
 
 ```bash
 # a mock, full height, 1x for review
 node design-src/render.mjs design-src/mocks/support.html scratchpad/support.png 1440 full 1
 
-# a replacement asset, fixed canvas, 2x, straight into public/
-node design-src/render.mjs design-src/images/apps.html public/media/iriz/detail/11-apps-10000.png 507 776 2
+# a replacement asset, straight into public/. NOTE 1x, not the 2x this
+# section used to say: every file in images/ declares its own output size on
+# `html, body`, so the canvas IS the pixel size and a 2x render doubles it.
+node design-src/render.mjs design-src/images/apps.html public/media/iriz/detail/11-apps-10000.png 1014 1551 1
 ```
 
 The renderer serves the repo over a local HTTP server rather than opening
@@ -54,8 +110,10 @@ missing photo fails loudly instead of rendering a hole.
   come from `SCREEN_MIN_IN` / `SCREEN_MAX_IN` / `THROW_RATIO` in
   `lib/iriz.js` — the THROW GEOMETRY block there is the source, and every
   distance in an image is its arithmetic, never a chosen number. Change a
-  figure there and the two boards in `images/` must be recomputed and
-  re-rendered: nothing binds them automatically.
+  figure there and both `-values.mjs` scripts must be updated and re-run
+  against the ORIGINAL boards: nothing binds them automatically, and
+  `npm run test:throw` checks only that the scripts say the right thing, not
+  that anyone ran them.
 - **No third-party marks.** No Google TV, no Hey Google, no Netflix, Disney+,
   Prime Video, Spotify, YouTube or Play. An Android launcher drawn here uses
   generic tiles.
