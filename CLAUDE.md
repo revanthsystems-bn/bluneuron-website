@@ -10,9 +10,11 @@ corrected section by section rather than all at once.
 
 **`cloudflare` IS THE RELEASE BRANCH BY CONVENTION, NOT BY MECHANISM, AND
 IT IS NOT ALWAYS WHAT IS LIVE.** Two of the last several deploys were built
-from a feature branch instead, this one included — see the branch note
-further down. `npx wrangler deployments list` is the ONLY authority on what
-is actually out there; a branch name is a guess.
+from a feature branch instead, this one included. All three branches were
+brought level afterwards and currently match the live code — see the branch
+note further down for exactly how far that goes — but nothing enforces it.
+`npx wrangler deployments list` is the ONLY authority on what is actually
+out there; a branch name is a guess.
 
 **What is live right now: THE CHRISTMAS & NEW YEAR OFFER, AT ₹14,999 UNTIL
 31 DECEMBER 2026 — AND IT ENDS BY ITSELF.** Worker version
@@ -331,14 +333,35 @@ the check could only ever be a person opening
 1 December 2026 and the listing is public. The version stays listed as
 history, not as a plan.
 
-**THIS DEPLOY CAME FROM `buy-direct`, AND NEITHER `cloudflare` NOR `main`
-CARRIES IT.** The live Worker was built and deployed from `buy-direct`;
-"approve live" authorises the deploy and moves nothing into either branch,
-and no "ship to main" was given. So `cloudflare` and `main` are both BEHIND
-production right now — they still hold `fd2fcb3f`. If a branch name and
-`npx wrangler deployments list` ever disagree, believe the latter. This is
-the second time it has happened (see `f4adc2df` from `club-v1`, below), so
-treat it as normal rather than as a mistake to undo.
+**THIS DEPLOY WAS BUILT AND DEPLOYED FROM `buy-direct`. ALL THREE BRANCHES
+NOW CARRY IT — BUT THEY DID NOT AT THE TIME.** The live Worker came off
+`buy-direct`, because "approve live" authorises the deploy and moves
+nothing into either branch. `cloudflare` and `main` were therefore BEHIND
+production for about an hour, still holding `fd2fcb3f`, until a separate
+and explicit "ship to main" fast-forwarded both. That is the intended
+sequence, not a slip: the deploy and the branch move are two decisions and
+they are authorised by two different phrases.
+
+**WHERE ALL THREE STAND, 22 December 2026:** `buy-direct`, `cloudflare`
+and `main` are all on the SAME commit and all pushed to `origin`. Both
+moves were genuine fast-forwards — the reflog records `merge buy-direct:
+Fast-forward` on each, no merge commit and no force.
+
+NO HEAD SHA IS WRITTEN DOWN HERE, deliberately, because every edit to this
+file moves it and a recorded head is stale the moment it is recorded. The
+stable number is the DEPLOYED one: version `0d3b04c2` was built from
+`4f90dd9`. Everything the branches carry beyond that commit touches **this
+file and nothing else**, so the three of them hold the deployed application
+code exactly and differ from production only in documentation. Check it
+with `git log --oneline 4f90dd9..main --name-only` rather than by trusting
+a SHA in prose.
+
+THE AGREEMENT IS A SNAPSHOT, NOT A GUARANTEE. Nothing enforces it — Workers
+Builds is not connected, every deploy is a hand-run `wrangler` command, and
+the next one from a feature branch breaks the match again. If a branch name
+and `npx wrangler deployments list` ever disagree, believe the latter. It
+has now happened twice (see `f4adc2df` from `club-v1`, below), so treat it
+as normal rather than as a mistake to undo.
 
 `serial-required` was fast-forwarded into both `cloudflare` and `main`
 AFTER its deploy, on an explicit instruction — so all three branches carried
