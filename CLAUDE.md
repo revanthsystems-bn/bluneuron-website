@@ -2,17 +2,138 @@
 
 # What is live, and where
 
-**`https://www.bluneuron.com` is served by Cloudflare Workers, deployed with
-wrangler from the `cloudflare` branch.** That is the production site. Read
-this before believing any sentence elsewhere in this file that says the live
-site runs on Vercel — several do, they describe how it used to be, and they
-are being corrected section by section rather than all at once.
+**`https://www.bluneuron.com` is served by Cloudflare Workers, deployed by
+hand with wrangler.** That is the production site. Read this before
+believing any sentence elsewhere in this file that says the live site runs
+on Vercel — several do, they describe how it used to be, and they are being
+corrected section by section rather than all at once.
 
-**What is live right now: THE SERIAL NUMBER IS REQUIRED on both warranty
-forms.** Worker version `fd2fcb3f-7eb8-4e83-bdd9-f834376983f7`, deployed 13
-December 2026 from the `serial-required` branch (the version itself was
-created `2026-12-13T10:04Z`; `npx wrangler deployments list` is the
-authority on both). It carries everything `96f84e0b` did, plus one change:
+**`cloudflare` IS THE RELEASE BRANCH BY CONVENTION, NOT BY MECHANISM, AND
+IT IS NOT ALWAYS WHAT IS LIVE.** Two of the last several deploys were built
+from a feature branch instead, this one included — see the branch note
+further down. `npx wrangler deployments list` is the ONLY authority on what
+is actually out there; a branch name is a guess.
+
+**What is live right now: THE CHRISTMAS & NEW YEAR OFFER, AT ₹14,999 UNTIL
+31 DECEMBER 2026 — AND IT ENDS BY ITSELF.** Worker version
+`0d3b04c2-dce8-41c2-9d09-08e0c82a84e6`, deployed 22 December 2026 from the
+`buy-direct` branch (the version itself was created `2026-12-22T17:37Z`;
+`npx wrangler deployments list` is the authority on both). It carries
+everything `fd2fcb3f` did, plus three changes:
+
+- **THE DIRECT PRICE IS A FUNCTION OF THE DATE, NOT A CONSTANT.**
+  `DIRECT_OFFER` in `lib/site-config.js` holds three facts — `priceInr`
+  14999, `label` "Christmas & New Year offer", `endsOn` `'2026-12-31'`
+  (INCLUSIVE) — and `DIRECT_PRICE_AFTER_OFFER_INR` is 16999.
+  `MARKETPLACE_PRICE_INR` is unchanged at 16999 and the ₹2,000 saving is
+  computed, never typed. **`DIRECT_PRICE_INR` IS DELETED**, deliberately:
+  eight surfaces imported it, and a single exported number cannot express
+  an offer with an end date — every one of those imports would be right
+  today and wrong on 1 January. `resolveDirectOffer(today)` replaces it and
+  returns the price AND every sentence built from it.
+
+  **THE BROWSER DECIDES, NOT THE BUILD, AND THAT IS THE WHOLE POINT.** Every
+  route is prerendered and never revalidated, so a page built on 22 December
+  is still served byte for byte in February. `app/layout.jsx` renders
+  `istToday()` into the HTML as a prop so the first client render matches
+  the server's exactly — reading the clock during render is a hydration
+  mismatch on every day after the offer ends — and an effect then swaps in
+  the real `Asia/Kolkata` date, re-checked when the tab regains focus.
+  **So nobody has to deploy anything on the 31st.** At midnight IST the
+  offer label, the strike-through, the "Save ₹2,000" line and the "Offer
+  valid till 31 December 2026" line all disappear on a cached page.
+
+  **FROM 1 JANUARY THERE IS NO DIRECT DISCOUNT AT ALL** — the after-offer
+  price IS the marketplace price. Every surface drops the comparison rather
+  than restating it smaller: `hasSaving` hides the strike-through, the
+  saving line and the screen-reader sentence explaining them, and the panel
+  relabels itself from "Direct-only price" to "Buy direct from BluNeuron",
+  because "DIRECT-ONLY PRICE ₹16,999" above "Or buy on a marketplace at
+  ₹16,999" contradicts itself in two adjacent lines.
+
+  **PAGE TITLES AND META QUOTE THE AFTER-OFFER PRICE, NEVER THE OFFER**, and
+  that is not an oversight. A `<title>` is baked by `next build` and nothing
+  corrects it in a browser, so one quoting ₹14,999 would still quote it in
+  February — the exact bait-and-switch the price rule exists to prevent.
+  Understating the discount costs a few clicks and misleads nobody.
+
+- **THE PHONE HERO NAMES THE STORES, AND THE LEAD SWAPS WITH THE OFFER.**
+  Below `lg`, "Other stores" (a link that scrolled to the buy card) is
+  replaced by `components/hero/HeroAlsoOn` — "Also on Flipkart · Amazon
+  (₹16,999)", each store a direct link with the same `trackBuyClick`, the
+  same `target="_blank"` and the same `rel="noopener noreferrer"` as the buy
+  card. It shares one row with "See specs".
+
+  `lib/hero-actions.js` owns the running order because two components need
+  the same answer — `HeroBuyButton` draws the buttons, `HeroAlsoOn` lists
+  whatever did not become one. While the offer runs the direct request
+  leads; once `endsOn` has passed the first marketplace takes the lead back
+  and the request drops to second, on its own, at midnight, on a cached
+  page. The module imports nothing so `test:offer` can check the order in
+  plain Node.
+
+- **THE 75" TAG ON THE THROW GRAPHIC IS FIXED.** `09-screen-size.png`'s
+  third screen read `75'` — a single prime, feet — where the other three
+  use a double prime. Section 3 of `design-src/images/screen-size-values.mjs`
+  copies the tag's OWN prime stroke 6px to its right (the pitch the `125"`
+  and `200"` tags both use), so the new glyph is the artwork's own at its
+  own size and softness: nothing re-rendered, nothing inpainted, **16 pixels
+  changed**. `design-src/README.md` listed this as unfixable alongside two
+  real geometry defects; that was right about the geometry and wrong about
+  this, and the entry is corrected.
+
+**`Code.gs` CHANGED IN A COMMENT ONLY, AND NEEDED NO REDEPLOY.** It already
+formatted whatever `directPriceInr` arrived in the payload and typed no
+price of its own, which is exactly what an offer with an end date needs — so
+the deployed Web App is still correct and still matches this repository. The
+website resolves the price per request (`app/api/buy-interest`) and per
+event (`lib/buy-interest-track.js`), so the Sheet row, the alert subject and
+the reported conversion value all follow the offer across the 31st with no
+hand deployment. The header sentence that named ₹13,999 now names no price
+at all, so it cannot go stale again. A copy of the file is on the Desktop as
+`Code.gs - offer 14999.txt`; pasting it buys only the comment.
+
+**THE FOLD, RE-MEASURED 22 DECEMBER 2026 WITH THE NEW HERO**, at exact
+viewport sizes, no browser chrome, and identical in BOTH offer states:
+
+| | button | links row |
+| --- | --- | --- |
+| 320x568 | +1px | -67px |
+| 360x640 | **+79px** | **+21px** |
+| 375x667 | **+98px** | **+40px** |
+| 390x844 | +267px | +209px |
+
+Unchanged at 360 and above from the measurement before this change. **The
+right-hand column is the one to quote** — it is where the page runs out.
+"See specs" and the store links now clear the fold at 360x640 and 375x667,
+which they did not under the two-button hero. 320x568 loses 10px because the
+line wraps there; it was already 57px under.
+
+That +21px at 360x640 is the whole budget, and it is why the phone keeps
+exactly ONE button in both states: a second 52px button costs 62px and a
+second row of links costs 44px. "Secondary" on a phone is therefore a text
+link. It is also why the "Also on" line is 13px while "See specs" stays
+`text-sm` — measured, the pair is 302px against 312px of column at 360; at
+14px it is 327px and does not fit. Every tap target is at least 44x44
+("direct" is 36px of text, so `min-w-[44px]` pads it out).
+
+Verified against the live domain after the deploy, not just the preview:
+`npm run test:offer -- --rendered https://www.bluneuron.com` passing **99
+checks** (including Part C, which drives ONE prerendered page with the
+browser clock set either side of `endsOn`, and Part D, which does the same
+to the phone hero at 360 and 375), `npm run test:amazon -- --rendered`
+passing 69 assertions including Part C over all 19 routes, `206 Partial
+Content` still answered for both hero video files, and the fixed
+`09-screen-size.png` served at 754,361 bytes.
+
+**ONE STALE EDGE COPY WAS SEEN IMMEDIATELY AFTER THE DEPLOY** — `/shop/iriz`
+served the old `<title>` for a minute or two while the new body was already
+being served elsewhere. A cache-busting query returned the correct title at
+once and the plain URL followed. Expect it; it is propagation, not a bad
+deploy. Check with `?cb=$RANDOM` before concluding anything is wrong.
+
+Everything `fd2fcb3f` carried is still live and unchanged, and it carried
+everything `96f84e0b` did:
 
 - **THE SERIAL NUMBER IS REQUIRED, AND CHECK-LETTERED.** Label "Serial
   number" with the required asterisk, no "(optional)", hint "Printed on the
@@ -41,8 +162,6 @@ authority on both). It carries everything `96f84e0b` did, plus one change:
   all. That is the case the field was made optional for on 27 October. What
   they have is the care number the form offers on a failed submit, and the
   FAQ answer that used to call the serial optional now says the same.
-
-Everything `96f84e0b` carried is still live and unchanged:
 
 - **AN INVOICE NUMBER IS ANY LENGTH FROM 1 TO 40**, and may contain spaces
   and `#`. The floor used to be four characters, which refused a dealer's
@@ -129,11 +248,12 @@ And everything `b04019c6` carried before that:
 - Everything `094f0de3` carried before that: the Google Ads conversion ID on
   the GA4 tag, and the customer care number +91 91509 94099.
 
-**THE HERO HAS NOT CHANGED SINCE `3e57b126`** — neither `96f84e0b` nor
-`fd2fcb3f` touched anything outside the warranty forms, the rules they read
-and the two API routes behind them, and `/` is still prerendered. What
-follows is the measurement taken before `3e57b126` shipped, and it still
-describes the hero that is live.
+**THE HERO CHANGED WITH `0d3b04c2`** and the section below is now HISTORY,
+not a description of the live site. It records the two-button hero as it
+stood from `3e57b126` until 22 December 2026. The live phone hero has ONE
+button whose identity depends on the date, and a row of named store links
+under it; the current fold figures are in the table near the top of this
+file, and they are the ones to quote. `/` is still prerendered.
 
 **THE LAPTOP AND DESKTOP HERO DID NOT CHANGE**, and that was measured rather
 than asserted before the deploy: at 1440x900 the eyebrow, wordmark,
@@ -169,23 +289,36 @@ clean build with every route still prerendered.
 **THE ROLLBACK TARGET IS THE PREVIOUS DEPLOY:**
 
 ```bash
-npx wrangler rollback 96f84e0b-339f-4040-ae8f-e01c077a474e
+npx wrangler rollback fd2fcb3f-7eb8-4e83-bdd9-f834376983f7
 ```
 
-That makes the serial OPTIONAL again on both forms, and changes nothing
-else — the invoice rule, the care-number fallback, the phone hero, Amazon,
-the Ads tag and the 94099 number are all in `96f84e0b` already.
+That takes the whole Christmas & New Year offer away and puts the direct
+price back to a flat ₹13,999, along with the old phone hero ("Other stores"
+instead of named links) and the `75'` typo on the throw graphic. It changes
+nothing about the warranty forms: the required serial, the invoice rule, the
+care-number fallback, Amazon, the Ads tag and the 94099 number are all in
+`fd2fcb3f` already.
 
-Reach for it if requiring the serial turns out to be refusing real
-customers in numbers. That is the one risk this change carries and the one
-thing nobody can measure from here: units sold before the carton labels
-existed have no serial to type, and their owners now cannot register on the
-website at all. The signal is calls to the care number from people who
-cannot get past the form.
+**THE RISK THIS DEPLOY CARRIES IS THE PRICE RISE.** The direct price went
+from ₹13,999 to ₹14,999 — the "offer" is a thousand rupees MORE than the
+site was charging on 21 December, not less, and from 1 January it goes to
+₹16,999 with no direct discount at all. Anyone who saw ₹13,999 and comes
+back expecting it will find the offer price higher. The signal is calls to
+the care number quoting ₹13,999, and the fix is a one-line change to
+`DIRECT_OFFER.priceInr` rather than a rollback.
 
-`3e57b126-6d25-4049-81bf-af84f94affbb` is two versions back and takes the
+**DO NOT ROLL BACK ON OR AFTER 1 JANUARY WITHOUT READING THIS.** `fd2fcb3f`
+has no offer machinery in it, so rolling back after the offer has ended
+would put ₹13,999 on the site as the live direct price — reintroducing a
+price nobody intends to honour. After the 31st, the safe correction is a
+new deploy, not a rollback.
+
+`96f84e0b-339f-4040-ae8f-e01c077a474e` is two versions back and makes the
+serial OPTIONAL again on both forms.
+
+`3e57b126-6d25-4049-81bf-af84f94affbb` is three back and takes the
 invoice rule and the fallback message with it.
-`b04019c6-1417-4680-b308-b5dc9d6ca312` is three back and is the hero
+`b04019c6-1417-4680-b308-b5dc9d6ca312` is four back and is the older hero
 rollback — the card under the copy on a phone, no tick lines under the
 price. Nothing outstanding points at either.
 
@@ -198,9 +331,18 @@ the check could only ever be a person opening
 1 December 2026 and the listing is public. The version stays listed as
 history, not as a plan.
 
+**THIS DEPLOY CAME FROM `buy-direct`, AND NEITHER `cloudflare` NOR `main`
+CARRIES IT.** The live Worker was built and deployed from `buy-direct`;
+"approve live" authorises the deploy and moves nothing into either branch,
+and no "ship to main" was given. So `cloudflare` and `main` are both BEHIND
+production right now — they still hold `fd2fcb3f`. If a branch name and
+`npx wrangler deployments list` ever disagree, believe the latter. This is
+the second time it has happened (see `f4adc2df` from `club-v1`, below), so
+treat it as normal rather than as a mistake to undo.
+
 `serial-required` was fast-forwarded into both `cloudflare` and `main`
-AFTER the deploy, on an explicit instruction — so all three branches carry
-the live code and all three are pushed to `origin`. `invoice-any-length`
+AFTER its deploy, on an explicit instruction — so all three branches carried
+that code and all three were pushed to `origin`. `invoice-any-length`
 and `hero-mobile-b` were handled the same way, on 13 December and 1
 December. The deploy itself is authorised separately, as "approve live",
 and that phrase moves nothing into either branch.
