@@ -36,6 +36,7 @@ import {
   istToday,
   resolveDirectOffer,
 } from '../lib/site-config.js';
+import { heroActions, heroAlsoActions } from '../lib/hero-actions.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -156,6 +157,50 @@ check(
   !isOfferActive(istToday(new Date('2026-12-31T18:31:00Z'))),
   istToday(new Date('2026-12-31T18:31:00Z'))
 );
+
+/* ----------------------------------------------------------------------
+ * The hero's running order, which flips with the same boolean.
+ * -------------------------------------------------------------------- */
+{
+  const stores = [
+    { id: 'flipkart', name: 'Flipkart', ready: true, href: 'https://f' },
+    { id: 'amazon', name: 'Amazon', ready: true, href: 'https://a' },
+  ];
+  const on = heroActions(true, stores);
+  const off = heroActions(false, stores);
+
+  check('hero: the request leads while the offer runs', on[0].kind === 'request', on[0].kind);
+  check(
+    'hero: the marketplaces follow it, in registry order',
+    on.slice(1).map((a) => a.id).join(',') === 'flipkart,amazon',
+    on.map((a) => a.id).join(',')
+  );
+  check('hero: the first marketplace leads once it is over', off[0].id === 'flipkart', off[0].id);
+  check('hero: and the request drops to second, not off', off[1].kind === 'request', off[1].kind);
+  check(
+    'hero: nothing is lost or duplicated in either state',
+    new Set(on.map((a) => a.id)).size === 3 && new Set(off.map((a) => a.id)).size === 3,
+    JSON.stringify([on.map((a) => a.id), off.map((a) => a.id)])
+  );
+  check(
+    'hero: the lead is never also on the phone links row',
+    !heroAlsoActions(on).some((a) => a.id === on[0].id)
+      && !heroAlsoActions(off).some((a) => a.id === off[0].id)
+  );
+  check(
+    'hero: the links row reads "Flipkart · Amazon" during the offer',
+    heroAlsoActions(on).map((a) => a.id).join(' · ') === 'flipkart · amazon'
+  );
+  check(
+    'hero: stores come before the request on the links row, for grammar',
+    heroAlsoActions(off).map((a) => a.kind).join(',') === 'store,request',
+    heroAlsoActions(off).map((a) => a.id).join(',')
+  );
+  check(
+    'hero: a config with no live marketplace still renders the request',
+    heroActions(false, []).length === 1 && heroActions(false, [])[0].kind === 'request'
+  );
+}
 
 /* ====================================================================== *
  * PART B: no price may be written down anywhere else
@@ -371,6 +416,147 @@ if (!renderedAt) {
         : true
     );
     check(`${AFTER_DAY} — the button reads "Request at ${AFTER}"`, r.cta.includes(AFTER), r.cta);
+  }
+
+  /* ==================================================================== *
+   * PART D: the phone hero — one button, and the lead swaps on its own
+   * ==================================================================== *
+   * Below lg the hero affords ONE 52px button and everything else is a
+   * text link sharing a row with "See specs" (components/hero/HeroAlsoOn).
+   * Three things have to hold and none of them is visible from the markup
+   * on a single day:
+   *
+   *   1. the lead swaps at midnight — the request leads while the offer
+   *      runs, the first marketplace leads after it;
+   *   2. whatever did NOT lead is on the links row, so nothing is offered
+   *      twice and nothing disappears;
+   *   3. the links row stays ONE line at 360 and 375, because a second
+   *      line costs 44px and the row only clears the fold by 21px at
+   *      360x640.
+   */
+  console.log('D. the phone hero, either side of the end date');
+
+  async function readHero(fakeIso, width, wantLead) {
+    const context = await browser.newContext({ viewport: { width, height: 900 } });
+    const page = await context.newPage();
+    await page.clock.setFixedTime(new Date(`${fakeIso}T12:00:00+05:30`));
+    await page.goto(`${base}/`, { waitUntil: 'load' });
+    await page
+      .waitForFunction(
+        (want) => {
+          const row = document.querySelector('.hero-buy-row');
+          return Boolean(row) && row.innerText.includes(want);
+        },
+        wantLead,
+        { timeout: 15000 }
+      )
+      .catch(() => {});
+    const out = await page.evaluate(() => {
+      const shown = (el) => {
+        const cs = getComputedStyle(el);
+        const b = el.getBoundingClientRect();
+        return cs.display !== 'none' && cs.visibility !== 'hidden' && b.width > 0 && b.height > 0;
+      };
+      const row = document.querySelector('.hero-buy-row');
+      const linkRow = row.nextElementSibling;
+      const clean = (el) =>
+        (el.textContent || '').replace(/\s+/g, ' ').replace(' (opens in a new tab)', '').trim();
+      const targets = [...linkRow.querySelectorAll('a,button')].filter(shown).map((el) => {
+        const b = el.getBoundingClientRect();
+        return {
+          label: clean(el),
+          w: Math.round(b.width),
+          h: Math.round(b.height),
+          href: el.getAttribute('href'),
+          rel: el.getAttribute('rel'),
+          target: el.getAttribute('target'),
+        };
+      });
+      return {
+        buttons: [...row.querySelectorAll('a,button')].filter(shown).map(clean),
+        rowText: linkRow.innerText.replace(/\s+/g, ' ').trim(),
+        rowHeight: Math.round(linkRow.getBoundingClientRect().height),
+        targets,
+        hScroll: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    });
+    await context.close();
+    return out;
+  }
+
+  for (const width of [360, 375]) {
+    /* --- while the offer runs: the request leads --- */
+    {
+      const h = await readHero(ENDS, width, OFFER);
+      check(
+        `${width}px ${ENDS} — exactly one hero button`,
+        h.buttons.length === 1,
+        JSON.stringify(h.buttons)
+      );
+      check(
+        `${width}px ${ENDS} — and it is the direct request`,
+        h.buttons[0]?.includes(`Request at ${OFFER}`),
+        h.buttons[0]
+      );
+      check(
+        `${width}px ${ENDS} — both stores are on the links row`,
+        /Flipkart/.test(h.rowText) && /Amazon/.test(h.rowText),
+        h.rowText
+      );
+      check(
+        `${width}px ${ENDS} — the row carries ${MARKET}, never ${OFFER}`,
+        h.rowText.includes(MARKET) && !h.rowText.includes(OFFER),
+        h.rowText
+      );
+      check(
+        `${width}px ${ENDS} — store links open in a new tab, rel-protected`,
+        h.targets
+          .filter((t) => /^(Flipkart|Amazon)$/.test(t.label))
+          .every((t) => t.target === '_blank' && t.rel === 'noopener noreferrer' && t.href),
+        JSON.stringify(h.targets.map((t) => [t.label, t.target, t.rel]))
+      );
+    }
+
+    /* --- after it ends: the marketplace leads and the request drops --- */
+    {
+      const h = await readHero(AFTER_DAY, width, 'Buy on');
+      check(
+        `${width}px ${AFTER_DAY} — exactly one hero button`,
+        h.buttons.length === 1,
+        JSON.stringify(h.buttons)
+      );
+      check(
+        `${width}px ${AFTER_DAY} — and the marketplace has taken the lead`,
+        /^Buy on /.test(h.buttons[0] || ''),
+        h.buttons[0]
+      );
+      check(
+        `${width}px ${AFTER_DAY} — the direct request is still offered, as a link`,
+        h.targets.some((t) => /direct/i.test(t.label) && !t.href),
+        JSON.stringify(h.targets.map((t) => t.label))
+      );
+      check(
+        `${width}px ${AFTER_DAY} — the store that leads is not ALSO on the links row`,
+        !/Flipkart/.test(h.rowText),
+        h.rowText
+      );
+    }
+
+    /* --- the two things that must hold in both states --- */
+    for (const [day, want] of [[ENDS, OFFER], [AFTER_DAY, 'Buy on']]) {
+      const h = await readHero(day, width, want);
+      check(
+        `${width}px ${day} — the links row is ONE line`,
+        h.rowHeight <= 48,
+        `${h.rowHeight}px — a second line costs 44px the fold has not got`
+      );
+      check(
+        `${width}px ${day} — every tap target is at least 44x44`,
+        h.targets.every((t) => t.w >= 44 && t.h >= 44),
+        JSON.stringify(h.targets.filter((t) => t.w < 44 || t.h < 44))
+      );
+      check(`${width}px ${day} — no horizontal scroll`, h.hScroll === false);
+    }
   }
 
   await browser.close();

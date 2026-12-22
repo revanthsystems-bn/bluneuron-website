@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { trackBuyClick } from '@/lib/buy-click';
 import { buyDestinations } from '@/lib/buy-destinations';
+import { heroActions } from '@/lib/hero-actions';
 import RequestButton from '@/components/buy/RequestButton';
 import { MARKETPLACE_PRICE_INR, formatInr } from '@/lib/site-config';
 import { useDirectOffer } from '@/components/buy/DirectOfferContext';
@@ -11,11 +12,24 @@ import { useDirectOffer } from '@/components/buy/DirectOfferContext';
  * The hero's buy row: the direct offer, then every listed store.
  *
  * ===========================================================================
- * THE PRIMARY BUTTON IS THE DIRECT REQUEST, AND THE STORES ARE SECONDARY
+ * WHICH BUTTON LEADS IS A FUNCTION OF THE DATE. IT IS NOT DECIDED HERE.
  * ===========================================================================
- * "Request at ₹14,999 (direct)" leads, because it is the cheaper price and
- * the path we control. The two store buttons keep their place and their
- * labels and become `.btn-secondary`.
+ * While the Christmas & New Year offer runs, "Request at ₹14,999 (direct)"
+ * leads, because it is the cheaper price and the path we control, and the
+ * store buttons keep their labels and become `.btn-secondary`.
+ *
+ * WHEN THE OFFER ENDS, FLIPKART TAKES THE LEAD BACK AND THE REQUEST GOES
+ * SECONDARY — on its own, at midnight, on a page cached weeks earlier. The
+ * direct price becomes the marketplace price the moment the offer is over,
+ * so a hero still pushing "Request at ₹16,999 (direct)" ahead of a Flipkart
+ * button at the same ₹16,999 would be asking people to take the slower path
+ * (we call you, you pay on a link) in exchange for nothing.
+ *
+ * THE ORDER COMES FROM lib/hero-actions.js AND NOT FROM THIS FILE, because
+ * components/hero/HeroAlsoOn has to reach the same answer: it lists
+ * everything that did NOT become the button, and if the two worked it out
+ * separately the hero could end up offering Flipkart twice and the request
+ * nowhere. Read that module before changing the order.
  *
  * THE LABEL IS QUALIFIED "(direct)" HERE AND NOWHERE ELSE. Everywhere else
  * the request button sits inside a blue panel that has already said
@@ -26,20 +40,35 @@ import { useDirectOffer } from '@/components/buy/DirectOfferContext';
  * figure on it cannot drift from the figure in the card below the fold.
  *
  * ===========================================================================
- * BELOW lg THE STORES COLLAPSE TO ONE LINK, AND THAT IS A FOLD DECISION
+ * BELOW lg EXACTLY ONE ACTION IS A BUTTON, AND THAT IS A FOLD DECISION
  * ===========================================================================
- * THREE 52px BUTTONS DO NOT FIT ON THE FIRST SCREEN. The measured headroom at
- * 375x667 with two buttons was 36px; a third button plus its 10px gap needs
- * 62px. So on a phone this row renders the request button ALONE, and the
- * marketplaces are reached through an "Other stores" link that scrolls to the
- * buy card — which carries both store buttons with their ₹16,999 on them.
- * That link lives in components/Hero.jsx beside "See specs", sharing one row
+ * THREE 52px BUTTONS DO NOT FIT ON THE FIRST SCREEN, and nor do two. So
+ * below lg this row renders the LEAD action alone and everything else is a
+ * text link on the row below, drawn by components/hero/HeroAlsoOn —
+ * "Also on Flipkart · Amazon (₹16,999)", sharing its row with "See specs"
  * so the collapse costs no vertical space at all.
  *
+ * Measured on the live build at exact viewport sizes, no browser chrome,
+ * with one button and that shared links row:
+ *
+ *   | | button | links row |
+ *   | --- | --- | --- |
+ *   | 320x568 |  +1px |  -57px |
+ *   | 360x640 | +79px |  +21px |
+ *   | 375x667 | +98px |  +40px |
+ *   | 390x844 | +267px | +209px |
+ *
+ * THE 21px AT 360x640 IS THE WHOLE BUDGET. A second 52px button costs 62px
+ * with its gap and a second row of links costs 44px; either one puts the
+ * links row under the fold. That is why the lead SWAPS below lg rather than
+ * the request staying a button beside Flipkart — "secondary" on a phone is
+ * a text link, because a second button is not affordable here.
+ *
  * WHAT WAS NOT ALLOWED TO GIVE WAY, consistent with the note the previous
- * layout left: the buttons' 52px height, and both store buttons' presence
- * SOMEWHERE on the first screen's reachable path. The stores are one tap
- * away, not removed — and the tap lands on the surface that prices them.
+ * layout left: the buttons' 52px height, and every way of buying being
+ * reachable from the first screen. Nothing is one-tap-further than it was —
+ * the stores used to be behind a scroll to the buy card and are now direct
+ * links.
  *
  * From 1024px up all three are buttons again, side by side, where the column
  * has always had room.
@@ -54,22 +83,25 @@ import { useDirectOffer } from '@/components/buy/DirectOfferContext';
  * card below was naming both, so the first screen quietly understated where
  * the product is on sale.
  *
- * NO LABEL IS TYPED HERE. The buttons are `buyDestinations()`, in that
- * order, so the registry (MARKETPLACES in lib/site-config.js) decides both
- * what they say and which is primary — index 0 is Flipkart and gets
- * `.btn-primary`, the rest get `.btn-secondary`. Switching Amazon off
- * removes its button from this row with no edit here, exactly as it removes
- * it from the buy card.
+ * NO LABEL IS TYPED HERE. The store buttons are `buyDestinations()`, in
+ * MARKETPLACES order, so the registry in lib/site-config.js decides what
+ * they say and which marketplace comes first. Switching Amazon off removes
+ * its button from this row with no edit here, exactly as it removes it from
+ * the buy card — and the lead falls to whichever marketplace is left.
  *
  * ---------------------------------------------------------------------------
  * STACKED ON PHONES, SIDE BY SIDE FROM sm
  * ---------------------------------------------------------------------------
- * A phone gets one button per row, each full width: Flipkart on top because
- * it is the primary, Amazon under it. That replaced an earlier arrangement
- * that kept them side by side at 375 by shrinking the padding to `px-5` and
- * splitting the row with `flex-1 basis-0` — which fit, but only by making
- * both buttons narrower than a button anywhere else on the site, in the one
- * place where the tap target matters most.
+ * A phone gets ONE button, full width, and from lg the row is buttons side
+ * by side. `w-full` under `sm` is what makes the phone's single button span
+ * the column; it also still governs the shape at `sm` and `md`, where the
+ * lg buttons are hidden and only the lead shows.
+ *
+ * The full-width rule replaced an earlier arrangement that kept two buttons
+ * side by side at 375 by shrinking the padding to `px-5` and splitting the
+ * row with `flex-1 basis-0` — which fit, but only by making both buttons
+ * narrower than a button anywhere else on the site, in the one place where
+ * the tap target matters most.
  *
  * Full width also removes the measurement the squeeze depended on. The old
  * note recorded that at 375 the column is 327px and the two labels want
@@ -89,9 +121,10 @@ import { useDirectOffer } from '@/components/buy/DirectOfferContext';
  * with their real `href`, so they work before any JavaScript arrives; the
  * click handler only adds the analytics.
  *
- * `trackBuyClick(d.id)` is unchanged and is the same call the buy card and
- * the sheet make — one event, `buy_click`, with `store` as its only property.
- * The hero does not get a tracking path of its own; see lib/buy-click.js.
+ * `trackBuyClick(d.id)` is unchanged and is the same call the buy card, the
+ * sheet and components/hero/HeroAlsoOn make — one event, `buy_click`, with
+ * `store` as its only property. Neither the hero's buttons nor its phone
+ * links get a tracking path of their own; see lib/buy-click.js.
  *
  * The PENDING branch below is the same contract StoreButtons enforces: a URL
  * still carrying the PLACEHOLDER marker never reaches the DOM as an `href`,
@@ -122,33 +155,38 @@ export default function HeroBuyButton() {
   const [pendingNote, setPendingNote] = useState(null);
   const destinations = buyDestinations();
 
+  /* LEAD FIRST. While the offer runs that is the direct request; after it
+     ends it is the first marketplace. See lib/hero-actions.js. */
+  const actions = heroActions(offer.active, destinations);
+
   return (
     <>
-      {/* THE DIRECT REQUEST, FIRST AND PRIMARY — at every width, and the one
-          button that is never collapsed away. It does not depend on
-          `destinations` at all: the direct offer exists whether or not a
-          marketplace listing does, so a config with no live marketplace still
-          renders a complete hero rather than nothing.
+      {actions.map((action, index) => {
+        /* THE LEAD IS THE ONLY BUTTON BELOW lg — see the fold table above.
+           The rest stay in the DOM at `hidden lg:inline-flex` rather than
+           being dropped: the markup is then correct for a 1024px resize with
+           no hydration, and a crawler reading the homepage still finds every
+           marketplace link. components/hero/HeroAlsoOn renders the same
+           non-lead actions as the phone's text links. */
+        const isLead = index === 0;
+        const tone = isLead ? 'btn-primary' : 'btn-secondary hidden lg:inline-flex';
 
-          That is why the old `if (!destinations.length) return null` guard is
-          gone. It was right when this component rendered only stores. */}
-      <RequestButton className={`btn-primary ${SHARED}`}>
-        {offer.heroCta}
-      </RequestButton>
+        if (action.kind === 'request') {
+          /* THE DIRECT REQUEST DOES NOT DEPEND ON `destinations` AT ALL —
+             the direct offer exists whether or not a marketplace listing
+             does, so a config with no live marketplace still renders a
+             complete hero rather than nothing. That is why the old
+             `if (!destinations.length) return null` guard is gone; it was
+             right when this component rendered only stores. */
+          return (
+            <RequestButton key={action.id} className={`${tone} ${SHARED}`}>
+              {offer.heroCta}
+            </RequestButton>
+          );
+        }
 
-      {destinations.map((d) => {
-        // SECONDARY, ALL OF THEM. Index 0 no longer wins `.btn-primary` —
-        // the request button above holds it. `MARKETPLACES`' order still
-        // decides which store is drawn first, which is what it was always
-        // for; it no longer decides which one is loud. (Hence no index
-        // parameter here any more: nothing in this row varies by position.)
-        //
-        // `hidden lg:inline-flex` is the fold collapse described above.
-        // `hidden` rather than not rendering at all: the markup is in the DOM
-        // at every width, so the buttons are there for a 1024px resize with no
-        // hydration, and — more importantly — a crawler reading the homepage
-        // still finds both marketplace links.
-        const className = `btn-secondary hidden lg:inline-flex ${SHARED}`;
+        const d = action.destination;
+        const className = `${tone} ${SHARED}`;
 
         /*
          * THE PRICE GOES ON THESE BUTTONS TOO, and it is not optional.

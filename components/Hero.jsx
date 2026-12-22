@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { preload } from 'react-dom';
 import HeroBuyButton from '@/components/hero/HeroBuyButton';
+import HeroAlsoOn from '@/components/hero/HeroAlsoOn';
 import NeuronNetwork from '@/components/hero/NeuronNetwork';
 import { HERO, HERO_CHIPS, HERO_STATS } from '@/lib/iriz';
 // The hero photograph's own config — the file `npm run hero:image` rewrites.
 // See the WHERE TO CHANGE THE HERO IMAGE banner at the top of it.
 import { HERO_IMAGE } from '@/lib/hero-image';
-import { BUY_ANCHOR, ROUTES } from '@/lib/routes';
+import { ROUTES } from '@/lib/routes';
 import { SHOW_BUY } from '@/lib/site-config';
 
 /**
@@ -225,12 +226,14 @@ export default function Hero() {
             <span className="hero-shimmer">{taglineAccent}</span>
           </p>
 
-          {/* THE BUY ROW LEADS WITH THE DIRECT REQUEST.
+          {/* THE BUY ROW LEADS WITH WHICHEVER ACTION IS CHEAPEST TODAY.
               components/hero/HeroBuyButton renders "Request at ₹14,999
-              (direct)" as the primary, then one secondary button per listed
-              marketplace. BELOW 1024px the store buttons are `hidden` and the
-              "Other stores" link under this row stands in for them — three
-              52px buttons do not fit on a 667px screen, and the full
+              (direct)" as the primary while the offer runs, then one
+              secondary button per listed marketplace — and swaps Flipkart
+              into the lead by itself once DIRECT_OFFER.endsOn has passed.
+              BELOW 1024px every button but the lead is `hidden` and the
+              "Also on …" links under this row stand in for them: three 52px
+              buttons do not fit on a 667px screen and nor do two. The full
               measurement is in that component's header.
 
               `gap-2.5` is the 10px between the stacked buttons, and it now
@@ -245,39 +248,33 @@ export default function Hero() {
             {SHOW_BUY && <HeroBuyButton />}
           </div>
 
-          {/* TWO TEXT LINKS, SHARING ONE ROW, AND THAT IS WHAT PAYS FOR THE
-              THIRD BUTTON.
+          {/* THE "ALSO ON" LINKS AND "See specs", SHARING ONE ROW — AND THE
+              SHARING IS WHAT PAYS FOR THE COLLAPSED BUTTONS.
 
               "See specs" is a text link rather than a pill for the reason it
-              always was: three pills of equal weight is three primary actions,
-              which is none. "Other stores" joins it BELOW lg only, and is the
-              phone's route to the two marketplace buttons that
-              HeroBuyButton hides at that width — it scrolls to the buy card,
-              which carries both of them with ₹16,999 on each.
+              always was: three pills of equal weight is three primary
+              actions, which is none. components/hero/HeroAlsoOn joins it
+              BELOW lg only and names every way of buying that did not become
+              the hero's one phone button — "Also on Flipkart · Amazon
+              (₹16,999)", each store a direct link with the same tracking and
+              the same rel/target as the buy card.
 
-              THEY SHARE A ROW SO THE COLLAPSE IS FREE. A second link on its
-              own line would cost another ~44px of the first screen, which is
-              exactly the budget the hidden store buttons released. Side by
-              side it costs nothing and the fold measurement is unchanged.
+              IT REPLACED "Other stores", a single link that scrolled to the
+              buy card. That was honest but cost a tap and a scroll to learn
+              something that fits on a line, and it named neither store.
 
-              Both keep a 44px box: each is a standalone link rather than one
-              inside a sentence, so the WCAG 2.2 target-size exemption for
-              inline links does not apply.
+              THEY SHARE A ROW SO THE COLLAPSE IS FREE. A second line would
+              cost another ~44px of the first screen, and at 360x640 this row
+              clears the fold by only 21px — so there is no second line to be
+              had. That is why HeroAlsoOn is 13px while "See specs" stays
+              `text-sm`: measured, the pair is 303px against 312px of column
+              at 360. `gap-3` below lg rather than `gap-5` buys 8px of that.
 
-              A PLAIN <a>, NOT <Link>, for the anchor. It is a same-page
-              fragment, and next/link would hand it to the router for a
-              navigation that is really a scroll — `scroll-mt-20` on the
-              target section (components/BuySection) is what lands it clear of
-              the masthead. */}
-          <div className="order-7 mt-3.5 flex items-center gap-5 justify-self-start lg:order-none lg:mt-4">
-            {SHOW_BUY && (
-              <a
-                href={`#${BUY_ANCHOR}`}
-                className="inline-flex min-h-[44px] items-center text-sm font-medium text-white/70 underline decoration-white/25 underline-offset-4 transition-colors hover:text-white hover:decoration-white/60 lg:hidden"
-              >
-                Other stores
-              </a>
-            )}
+              Every link keeps a 44px box: each is a standalone link rather
+              than one inside a sentence, so the WCAG 2.2 target-size
+              exemption for inline links does not apply. */}
+          <div className="order-7 mt-3.5 flex items-center gap-3 justify-self-start lg:order-none lg:mt-4 lg:gap-5">
+            {SHOW_BUY && <HeroAlsoOn />}
             <Link
               href={ROUTES.specs}
               className="inline-flex min-h-[44px] items-center text-sm font-medium text-white/70 underline decoration-white/25 underline-offset-4 transition-colors hover:text-white hover:decoration-white/60"
