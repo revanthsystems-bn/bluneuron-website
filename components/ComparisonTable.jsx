@@ -612,7 +612,7 @@ export default function ComparisonTable({
                 This row carries no price of its own — the table's Price row is
                 gated on COMMERCE_ENABLED and renders nothing — so an unpriced
                 pair here is a buy affordance with no figure anywhere near it.
-                Since the homepage also offers ₹13,999 through the direct
+                Since the homepage also offers ₹14,999 through the direct
                 request, a reader arriving at this row from above has that
                 number in their head, and these buttons must not inherit it.
                 Part D of scripts/test-amazon-switch.mjs found exactly that. */}

@@ -7,7 +7,7 @@ import { BRAND, GALLERY, HERO, MEDIA } from '@/lib/iriz';
 import { ROUTES, routeRobots } from '@/lib/routes';
 import { pageMetadata } from '@/lib/seo';
 import {
-  DIRECT_PRICE_INR,
+  DIRECT_PRICE_AFTER_OFFER_INR,
   MARKETPLACE,
   WARRANTY,
   directOfferLine,
@@ -44,14 +44,17 @@ import {
 
 export const metadata = {
   ...pageMetadata({
-    /* BOTH PRICES, DIRECT FIRST, BUILT FROM THE TWO CONSTANTS — the same
-       rule and the same helpers as the /shop/iriz metadata; the reasoning is
-       written out on directOfferLine() in lib/site-config.js.
+    /* THE AFTER-OFFER PRICE, NOT THE OFFER PRICE, and that is deliberate:
+       a <title> is baked by `next build` and nothing can correct it in the
+       browser, so a title quoting ₹14,999 would still quote it after the
+       offer ended. The full reasoning is on directOfferLine() in
+       lib/site-config.js. It understates the offer while the offer runs,
+       which is the safe direction to be wrong in.
 
-       THE TITLE TAKES THE SHORT FORM AND KEEPS ITS SUFFIX, because it has
-       the room /shop/iriz does not: "Shop — BluNeuron IRIZ" is half the
-       length of "Buy BluNeuron IRIZ Mini Projector". */
-    title: `Shop — BluNeuron IRIZ · ${formatInr(DIRECT_PRICE_INR)} direct`,
+       "· ₹16,999" WITHOUT "direct", because the direct and marketplace
+       prices are the same number once the offer is over and "₹16,999
+       direct" would imply a distinction the figure does not carry. */
+    title: `Shop — BluNeuron IRIZ · ${formatInr(DIRECT_PRICE_AFTER_OFFER_INR)}`,
     description:
       `The BluNeuron IRIZ mini projector for home: ${directOfferLine()}. Native 1080p, true 500 ANSI lumens, built-in Android 14.`,
     path: ROUTES.shop,

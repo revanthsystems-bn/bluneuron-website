@@ -273,41 +273,68 @@ exactly once, and every page reads it from there.
 3. That is the only place. The footer, the support page, the warranty pages
    and the "call us" links all read it from here.
 
-### C-ii. The price — THERE ARE TWO OF THEM NOW
+### C-ii. The price — THERE ARE THREE NUMBERS AND A DATE NOW
 
-1. Same file, search for `DIRECT_PRICE_INR`. You will find both prices
-   together:
+1. Same file, search for `DIRECT_OFFER`. The whole thing is in one place:
 
    ```js
-   export const DIRECT_PRICE_INR = 13999;
+   export const DIRECT_OFFER = {
+     priceInr: 14999,
+     label: 'Christmas & New Year offer',
+     endsOn: '2026-12-31',
+   };
+
+   export const DIRECT_PRICE_AFTER_OFFER_INR = 16999;
    export const MARKETPLACE_PRICE_INR = 16999;
    ```
 
 2. Change whichever one moved. **No commas, no rupee sign, no decimals** —
-   just the digits.
+   just the digits. `endsOn` is `YYYY-MM-DD` and is the LAST DAY the offer
+   runs, not the first day it stops: on 31 December the offer is still on.
 
    | Change this | When |
    | --- | --- |
-   | `DIRECT_PRICE_INR` | what we charge when somebody orders through the request form on this site |
+   | `DIRECT_OFFER.priceInr` | the offer price — what we charge through the request form while the offer is running |
+   | `DIRECT_OFFER.label` | the name shown above the price ("Christmas & New Year offer") |
+   | `DIRECT_OFFER.endsOn` | the last day of the offer |
+   | `DIRECT_PRICE_AFTER_OFFER_INR` | what a direct order costs once the offer has ended |
    | `MARKETPLACE_PRICE_INR` | what the Flipkart and Amazon listings charge |
 
-3. **Do not change anything else.** The "Save ₹3,000" line is worked out from
-   the two numbers, so it follows on its own — if you type a saving in by
-   hand somewhere it will eventually disagree with the prices beside it. The
-   struck-through figure on the blue card, the price on each store button and
-   the figures in the page titles are all read from these two constants.
+3. **THE OFFER ENDS BY ITSELF. YOU DO NOT HAVE TO DEPLOY ANYTHING ON THE
+   31st.** The price is worked out in the visitor's browser from the Indian
+   date, so at midnight the blue card drops the offer name, the
+   strike-through, the "Save ₹2,000" line and the "valid till" line on its
+   own — on a page that was put live weeks earlier. There is nothing to
+   schedule and nobody has to be awake.
 
-4. The rule the site is built around: **₹13,999 appears only inside the
-   direct offer, and anywhere Flipkart or Amazon is named the price is
+4. **Do not change anything else.** "Save ₹2,000" is worked out from the two
+   numbers, so it follows on its own — if you type a saving in by hand
+   somewhere it will eventually disagree with the prices beside it. The
+   struck-through figure, the price on each store button, every "Request
+   at ₹…" button and the sticky bar all come from the block above.
+
+   One thing that does NOT follow automatically: **the page titles and the
+   Google descriptions.** A title is fixed when the site is built and cannot
+   change in somebody's browser, so they deliberately quote
+   `DIRECT_PRICE_AFTER_OFFER_INR` — never the offer price. During an offer
+   the search result therefore shows the higher number and the visitor
+   arrives to a better price, which is the safe way round. Leave that alone.
+
+5. The rule the site is built around: **the direct price appears only inside
+   the direct offer, and anywhere Flipkart or Amazon is named the price is
    ₹16,999.** Somebody who reads the lower price next to a Flipkart button,
-   clicks it and is charged the higher one has been misled by us. If you ever
-   need to check this held, run:
+   clicks it and is charged the higher one has been misled by us. To check
+   it held, with the site running locally:
 
    ```bash
    npm run test:amazon -- --rendered http://127.0.0.1:3000
+   npm run test:offer  -- --rendered http://127.0.0.1:3000
    ```
 
-   Part D of that suite reads both constants and checks every buy surface.
+   Part D of the first reads the constants and checks every buy surface. The
+   second one is the one to run after changing any of the four numbers
+   above: it loads one page twice with the clock set either side of
+   `endsOn` and checks the card is right on both days.
 
 5. The marketplace figure can still be out of date — Flipkart and Amazon set
    their own prices and run their own offers — and the site already says so

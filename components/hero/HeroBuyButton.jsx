@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { trackBuyClick } from '@/lib/buy-click';
 import { buyDestinations } from '@/lib/buy-destinations';
 import RequestButton from '@/components/buy/RequestButton';
-import { DIRECT_OFFER, MARKETPLACE_PRICE_INR, formatInr } from '@/lib/site-config';
+import { MARKETPLACE_PRICE_INR, formatInr } from '@/lib/site-config';
+import { useDirectOffer } from '@/components/buy/DirectOfferContext';
 
 /**
  * The hero's buy row: the direct offer, then every listed store.
@@ -12,7 +13,7 @@ import { DIRECT_OFFER, MARKETPLACE_PRICE_INR, formatInr } from '@/lib/site-confi
  * ===========================================================================
  * THE PRIMARY BUTTON IS THE DIRECT REQUEST, AND THE STORES ARE SECONDARY
  * ===========================================================================
- * "Request at ₹13,999 (direct)" leads, because it is the cheaper price and
+ * "Request at ₹14,999 (direct)" leads, because it is the cheaper price and
  * the path we control. The two store buttons keep their place and their
  * labels and become `.btn-secondary`.
  *
@@ -20,8 +21,8 @@ import { DIRECT_OFFER, MARKETPLACE_PRICE_INR, formatInr } from '@/lib/site-confi
  * the request button sits inside a blue panel that has already said
  * "Direct-only price"; in this row it sits beside two buttons naming
  * marketplaces, with no panel around it, so the word is what tells a reader
- * that the ₹13,999 belongs to this button and not to the two under it. It
- * comes from `DIRECT_OFFER.heroCta`, built from DIRECT_PRICE_INR, so the
+ * that the ₹14,999 belongs to this button and not to the two under it. It
+ * comes from `heroCta` on the resolved offer, so the
  * figure on it cannot drift from the figure in the card below the fold.
  *
  * ===========================================================================
@@ -117,6 +118,7 @@ import { DIRECT_OFFER, MARKETPLACE_PRICE_INR, formatInr } from '@/lib/site-confi
 const SHARED = 'h-[52px] w-full px-8 text-base sm:w-auto';
 
 export default function HeroBuyButton() {
+  const offer = useDirectOffer();
   const [pendingNote, setPendingNote] = useState(null);
   const destinations = buyDestinations();
 
@@ -131,7 +133,7 @@ export default function HeroBuyButton() {
           That is why the old `if (!destinations.length) return null` guard is
           gone. It was right when this component rendered only stores. */}
       <RequestButton className={`btn-primary ${SHARED}`}>
-        {DIRECT_OFFER.heroCta}
+        {offer.heroCta}
       </RequestButton>
 
       {destinations.map((d) => {
@@ -151,9 +153,9 @@ export default function HeroBuyButton() {
         /*
          * THE PRICE GOES ON THESE BUTTONS TOO, and it is not optional.
          *
-         * They sit beside a primary button reading "Request at ₹13,999
+         * They sit beside a primary button reading "Request at ₹14,999
          * (direct)". An unpriced "Buy on Flipkart" next to that reads as "buy
-         * this at ₹13,999 on Flipkart" — false by ₹3,000 — and "(direct)" on
+         * this at ₹14,999 on Flipkart" — false by ₹2,000 — and "(direct)" on
          * the other button is too quiet a thing to carry the distinction on
          * its own. Part D of scripts/test-amazon-switch.mjs asserts this
          * against the rendered homepage; it is how the gap was found.

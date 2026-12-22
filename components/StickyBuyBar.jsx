@@ -9,12 +9,14 @@ import { NOTIFY_SOURCES } from '@/lib/web3forms';
 import { COMMERCE_ENABLED } from '@/lib/launch';
 import { BRAND } from '@/lib/iriz';
 import RequestButton from '@/components/buy/RequestButton';
-import { DIRECT_OFFER, SHOW_BUY } from '@/lib/site-config';
+import { SHOW_BUY } from '@/lib/site-config';
+import { useDirectOffer } from '@/components/buy/DirectOfferContext';
 
 // Mobile-only sticky bottom bar, shown once the user scrolls past the hero —
 // the same pattern most consumer-hardware product pages use. Desktop already
 // has a persistent "Buy Now" in the header, so this stays hidden at lg+.
 export default function StickyBuyBar() {
+  const offer = useDirectOffer();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -41,11 +43,11 @@ export default function StickyBuyBar() {
                Both halves had to change together: the bar has room for ONE
                price and ONE action, so showing the marketplace price beside a
                button that starts a direct order would quote ₹16,999 for a
-               ₹13,999 request — and showing the direct price beside a button
+               ₹14,999 request — and showing the direct price beside a button
                that opens a store picker would do the reverse.
 
-               So it carries the direct offer, whole: `DIRECT_OFFER.stickyLabel`
-               ("₹13,999 direct", built from DIRECT_PRICE_INR so it cannot
+               So it carries the direct offer, whole: `stickyLabel` from
+               `useDirectOffer()` ("₹14,999 direct", resolved so it cannot
                drift) over "best price" as the second line, and the button
                opens the same three-step flow the blue card does.
 
@@ -55,13 +57,13 @@ export default function StickyBuyBar() {
                bar is a shortcut back to the cheapest action, not a replacement
                for the choice.
 
-               "Request" ALONE ON THE BUTTON, not "Request at ₹13,999": the
+               "Request" ALONE ON THE BUTTON, not "Request at ₹14,999": the
                price is already in the same bar, two inches away, and a 360px
                row cannot hold it twice without truncating the label. */
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-white">
-                  {DIRECT_OFFER.stickyLabel}
+                  {offer.stickyLabel}
                 </p>
                 <p className="truncate text-xs text-white/50">Best price · we call you</p>
               </div>

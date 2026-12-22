@@ -107,7 +107,7 @@ export default function WhereToBuyPage() {
 
                   THE STANDALONE HEADLINE PRICE IS GONE for the reason it is
                   gone everywhere else — one figure cannot be correct for two
-                  purchase paths that differ by ₹3,000. Both prices are inside
+                  purchase paths that differ by ₹2,000. Both prices are inside
                   the block, each next to the button that honours it. */}
               <div className="mt-7">
                 <BuyOptions />

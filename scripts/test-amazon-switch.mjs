@@ -633,13 +633,15 @@ function context(html, at) {
  * ====================================================================== *
  * Since the direct offer shipped there are two prices on this site:
  *
- *   DIRECT_PRICE_INR       only ever inside the direct offer
- *   MARKETPLACE_PRICE_INR  everywhere a marketplace is named
+ *   the DIRECT price        only ever inside the direct offer, and resolved
+ *                          from DIRECT_OFFER / DIRECT_PRICE_AFTER_OFFER_INR
+ *                          rather than read from one constant
+ *   MARKETPLACE_PRICE_INR   everywhere a marketplace is named
  *
  * THE FAILURE THIS GUARDS AGAINST IS A TRUST FAILURE, NOT A LAYOUT ONE. A
- * visitor who reads ₹13,999 beside "Buy on Flipkart", clicks, and is charged
+ * visitor who reads ₹14,999 beside "Buy on Flipkart", clicks, and is charged
  * ₹16,999 has been misled by this site — not by Flipkart. It is also the
- * easiest thing in the world to reintroduce: one `formatInr(DIRECT_PRICE_INR)`
+ * easiest thing in the world to reintroduce: one `{offer.price}`
  * pasted into a store button and the markup looks fine in review.
  *
  * So the assertion is made against the RENDERED markup rather than against the
@@ -695,11 +697,15 @@ async function checkPriceSeparation(base, direct, marketplace) {
         tail.includes(marketplace),
         `label does not carry ${marketplace}: …${tail.replace(/\s+/g, ' ').slice(0, 90)}…`
       );
-      check(
-        `${route} — "Buy on ${store}" does NOT quote ${direct}`,
-        !tail.includes(direct),
-        `the DIRECT price is on a marketplace button: …${tail.replace(/\s+/g, ' ').slice(0, 90)}…`
-      );
+      // `direct` is null while the two prices are the same figure — there is
+      // then no distinct string to find, and the caller has already said so.
+      if (direct) {
+        check(
+          `${route} — "Buy on ${store}" does NOT quote ${direct}`,
+          !tail.includes(direct),
+          `the DIRECT price is on a marketplace button: …${tail.replace(/\s+/g, ' ').slice(0, 90)}…`
+        );
+      }
     }
   }
 }
@@ -787,8 +793,29 @@ if (renderedAt) {
  * suite two views of one file.
  */
 if (renderedAt) {
-  const directInr = Number(/export const DIRECT_PRICE_INR = (\d+)/.exec(originalConfig)?.[1]);
+  /* THE DIRECT PRICE IS A FUNCTION OF THE DATE NOW, so the figure this
+     suite should expect in the markup is not a constant it can read. It is
+     whichever of the two the OFFER WINDOW selects for the day the page was
+     built — and because the pages are prerendered, the day the page was
+     built is what the fetched HTML carries. `istToday()` here is this
+     machine's clock, which for a preview built minutes ago is the same day.
+     scripts/test-offer.mjs is what drives the other side of the end date. */
+  const offerInr = Number(
+    /export const DIRECT_OFFER = \{[\s\S]*?priceInr: (\d+)/.exec(originalConfig)?.[1]
+  );
+  const endsOn = /export const DIRECT_OFFER = \{[\s\S]*?endsOn: '([\d-]+)'/.exec(originalConfig)?.[1];
+  const afterInr = Number(
+    /export const DIRECT_PRICE_AFTER_OFFER_INR = (\d+)/.exec(originalConfig)?.[1]
+  );
   const marketInr = Number(/export const MARKETPLACE_PRICE_INR = (\d+)/.exec(originalConfig)?.[1]);
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  const offerIsOn = Boolean(endsOn) && today <= endsOn;
+  const directInr = offerIsOn ? offerInr : afterInr;
   const inr = (n) =>
     new Intl.NumberFormat('en-IN', {
       style: 'currency',
@@ -797,17 +824,37 @@ if (renderedAt) {
     }).format(n);
 
   console.log('D. the two prices are never swapped');
-  check('DIRECT_PRICE_INR is declared and numeric', Number.isFinite(directInr));
+  check('DIRECT_OFFER.priceInr is declared and numeric', Number.isFinite(offerInr));
+  check('DIRECT_PRICE_AFTER_OFFER_INR is declared and numeric', Number.isFinite(afterInr));
   check('MARKETPLACE_PRICE_INR is declared and numeric', Number.isFinite(marketInr));
+  check('DIRECT_OFFER.endsOn is an ISO date', /^\d{4}-\d{2}-\d{2}$/.test(endsOn || ''), endsOn);
   check(
-    'the direct price is BELOW the marketplace price',
-    directInr < marketInr,
-    `direct ${directInr} is not below marketplace ${marketInr}`
+    'the OFFER price is BELOW the marketplace price',
+    offerInr < marketInr,
+    `offer ${offerInr} is not below marketplace ${marketInr}`
+  );
+  check(
+    'the after-offer price is never ABOVE the marketplace price',
+    afterInr <= marketInr,
+    `after ${afterInr} is above marketplace ${marketInr}`
   );
 
   if (Number.isFinite(directInr) && Number.isFinite(marketInr)) {
-    console.log(`   direct ${inr(directInr)} / marketplace ${inr(marketInr)}`);
-    await checkPriceSeparation(renderedAt, inr(directInr), inr(marketInr));
+    console.log(
+      `   ${offerIsOn ? 'offer running' : 'offer over'} on ${today} —`
+      + ` direct ${inr(directInr)} / marketplace ${inr(marketInr)}`
+    );
+    if (directInr === marketInr) {
+      /* THE SEPARATION IS UNPROVABLE WHEN THE TWO PRICES ARE THE SAME
+         STRING, and asserting it anyway would be theatre: "the direct price
+         is not on a Flipkart button" cannot fail when the direct price and
+         the marketplace price render identically. Say so and skip, rather
+         than bank passes that mean nothing. */
+      console.log('   price separation — SKIPPED (direct and marketplace are the same figure)');
+      await checkPriceSeparation(renderedAt, null, inr(marketInr));
+    } else {
+      await checkPriceSeparation(renderedAt, inr(directInr), inr(marketInr));
+    }
   }
   console.log(`   ${BUY_SURFACES.length} buy surfaces\n`);
 } else {

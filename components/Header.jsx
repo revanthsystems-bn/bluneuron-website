@@ -238,13 +238,13 @@ export default function Header({ overlay = false, heroTheme = 'dark' }) {
        * affordance present on EVERY page, including the policy pages, and it
        * gets pressed by people who have already decided. Handing them a
        * chooser — "would you like Flipkart or Amazon?" — asks a question they
-       * did not come to answer, at ₹3,000 above the price we would rather
+       * did not come to answer, at ₹2,000 above the price we would rather
        * sell at. The flow asks for a name and a number instead.
        *
        * Why the label is still "Buy now" and not "Request": it is the
        * masthead of a product site and "Buy now" is what people look for
        * there. The flow's own first screen is titled "Request BluNeuron IRIZ"
-       * and says ₹13,999 under it, so nobody is more than one tap from
+       * and says the direct price under it, so nobody is more than one tap from
        * knowing exactly what this button started. A masthead reading
        * "Request" would read as a demo enquiry, which is a different and much
        * colder intent.
@@ -259,7 +259,7 @@ export default function Header({ overlay = false, heroTheme = 'dark' }) {
        * still closes. See components/buy/RequestButton.
        *
        * "BUY NOW" IS PASSED HERE rather than changed in RequestButton, whose
-       * default stays `DIRECT_OFFER.cta` ("Request at ₹13,999") for the
+       * default stays the resolved `cta` ("Request at ₹14,999") for the
        * surfaces that want the price on the button. Passing it at this one
        * call site is what keeps the masthead's wording its own, and the
        * string is still written once: both header CTAs, the bar and the open

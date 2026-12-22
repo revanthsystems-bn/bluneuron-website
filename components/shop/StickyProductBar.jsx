@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import RequestButton from '@/components/buy/RequestButton';
 import { BRAND } from '@/lib/iriz';
-import { DIRECT_OFFER } from '@/lib/site-config';
+import { useDirectOffer } from '@/components/buy/DirectOfferContext';
 
 /**
  * The product page's sticky buy bar.
@@ -35,7 +35,7 @@ import { DIRECT_OFFER } from '@/lib/site-config';
  * HTML and present the moment a visitor scrolls past the buy panel.
  *
  * So the action was replaced rather than gated. The bar now shows
- * `DIRECT_OFFER.stickyLabel` ("₹13,999 direct", built from DIRECT_PRICE_INR)
+ * `stickyLabel` on the resolved offer ("₹14,999 direct", never typed)
  * and opens the three-step request flow — the same pair
  * components/StickyBuyBar carries, for the same reason: one price and one
  * action fit here, and they have to be the SAME offer or the bar quotes one
@@ -50,6 +50,7 @@ import { DIRECT_OFFER } from '@/lib/site-config';
  * "Add to cart" buttons at once.
  */
 export default function StickyProductBar({ watchId = 'buy-panel' }) {
+  const offer = useDirectOffer();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -83,7 +84,7 @@ export default function StickyProductBar({ watchId = 'buy-panel' }) {
                   half that must survive. */}
               <p className="truncate text-sm font-semibold text-white">{BRAND.fullName}</p>
               <p className="truncate text-xs text-white/50">
-                {DIRECT_OFFER.stickyLabel}
+                {offer.stickyLabel}
                 <span className="hidden sm:inline"> · we call you to confirm</span>
               </p>
             </div>

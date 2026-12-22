@@ -71,10 +71,21 @@ is true rather than intended — read it, do not skip it.
 **Two things the edits do NOT fix, on purpose.** `09-screen-size.png` is a
 SCALE DIAGRAM whose geometry is the supplier's: the smallest rectangle is
 drawn at 35:200 against the 200" one while now labelled 40", and the tick
-spacing along the floor was never metric. And the third screen's tag reads
-`75'` — a single prime, feet — where the other three use a double prime. All
-three are in the original artwork. Fixing them means moving drawn geometry,
-which is a redraw, which is the thing that was withdrawn.
+spacing along the floor was never metric. Both are in the original artwork,
+and fixing either means moving drawn geometry — which is a redraw, which is
+the thing that was withdrawn.
+
+**THE THIRD SCREEN'S `75'` IS FIXED, and this paragraph used to say it
+could not be.** It listed the single prime as a third unfixable defect
+alongside those two, on the same reasoning: fixing it means a redraw. That
+reasoning was right about the geometry and wrong about this. The tag is
+TYPE, not drawn geometry — the same kind of thing the `35"` tag beside it
+already is — so it needed one more stroke, not a rebuilt diagram. Section 3
+of `screen-size-values.mjs` copies the tag's OWN prime stroke 6px to its
+right (the pitch the `125"` and `200"` tags both use), so the second prime
+is the artwork's own glyph at its own size and softness, with nothing
+re-rendered and nothing inpainted. It changes **16 pixels**, and the
+pixel-count check above is what says so.
 
 ## Rendering
 

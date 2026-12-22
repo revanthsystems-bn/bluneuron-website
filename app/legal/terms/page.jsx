@@ -4,10 +4,12 @@ import { ROUTES, routeRobots } from '@/lib/routes';
 import { pageMetadata } from '@/lib/seo';
 import {
   COMPANY,
-  DIRECT_PRICE_INR,
+  DIRECT_OFFER,
+  DIRECT_PRICE_AFTER_OFFER_INR,
   SUPPORT,
   WARRANTY,
   formatInr,
+  formatOfferDate,
   sellersAnd,
   sellersOr,
   sellersPossessive,
@@ -161,7 +163,8 @@ const SECTIONS = [
   {
     heading: 'Offers and the direct price',
     body: [
-      `The direct price of ${formatInr(DIRECT_PRICE_INR)} is available only on orders placed with us directly through the request form on this site, and only while that price is shown here. It is not available on ${sellersAnd()}, and ${sellersVerb('that marketplace is', 'those marketplaces are')} under no obligation to match it.`,
+      `Our ${DIRECT_OFFER.label} price of ${formatInr(DIRECT_OFFER.priceInr)} applies to direct orders placed through the request form on this site up to and including ${formatOfferDate(DIRECT_OFFER.endsOn)}. After that date the direct price is ${formatInr(DIRECT_PRICE_AFTER_OFFER_INR)}. The price shown on this site at the time you place your request is the one that applies to it.`,
+      `A direct price is available only on orders placed with us directly through that form. It is not available on ${sellersAnd()}, and ${sellersVerb('that marketplace is', 'those marketplaces are')} under no obligation to match it.`,
       `We may change, suspend or withdraw the direct price at any time, and doing so does not affect an order we have already confirmed. Where a saving is shown against a marketplace price, that comparison is to the price published on this site at the time and not to any particular listing at any particular moment — ${sellersVerb('the marketplace runs its', 'the marketplaces run their')} own offers, and a marketplace price can fall below the direct price during one.`,
       'If the direct price changes between your request and our call, we will tell you the current price on that call. Nothing is payable until you have been told the price that applies to your order and have agreed to it.',
     ],

@@ -2,13 +2,8 @@
 
 import StoreButtons from './StoreButtons';
 import RequestButton from './RequestButton';
-import {
-  DIRECT_OFFER,
-  DIRECT_PRICE_INR,
-  MARKETPLACE_PRICE_INR,
-  formatInr,
-  hasDirectSaving,
-} from '@/lib/site-config';
+import { MARKETPLACE_PRICE_INR, formatInr } from '@/lib/site-config';
+import { useDirectOffer } from './DirectOfferContext';
 
 /**
  * THE BUY CARD'S TWO OPTIONS, in one component, used by all five surfaces.
@@ -16,10 +11,15 @@ import {
  * The homepage buy card (components/BuySection), /shop/iriz and
  * /where-to-buy all render exactly this block. One copy, because the thing
  * it is easiest to get wrong is also the thing that matters most here: which
- * price sits next to which button. Three hand-written copies of "₹13,999 in
- * the blue box, ₹16,999 on the store buttons" is three chances to put
- * ₹13,999 next to Flipkart, and a visitor who clicks that and is charged
- * ₹16,999 has been misled by us.
+ * price sits next to which button. Three hand-written copies of "the offer
+ * price in the blue box, ₹16,999 on the store buttons" is three chances to
+ * put the direct price next to Flipkart, and a visitor who clicks that and
+ * is charged ₹16,999 has been misled by us.
+ *
+ * NO PRICE IS IMPORTED HERE ANY MORE, only MARKETPLACE_PRICE_INR. The
+ * direct figure and every sentence built on it arrive resolved from
+ * `useDirectOffer()`, because the offer has an end date and this page is
+ * prerendered — see components/buy/DirectOfferContext.
  *
  * ---------------------------------------------------------------------------
  * THE ORDER IS THE ARGUMENT
@@ -38,7 +38,7 @@ import {
  * ---------------------------------------------------------------------------
  * EVERY FIGURE IS READ, NONE IS TYPED
  * ---------------------------------------------------------------------------
- * `DIRECT_PRICE_INR`, `MARKETPLACE_PRICE_INR` and the saving — which is
+ * the resolved offer, `MARKETPLACE_PRICE_INR` and the saving — which is
  * computed by `directSavingInr()`, never written down — all come from
  * lib/site-config.js. The struck-through figure and the store buttons' price
  * suffix are the SAME constant, so they cannot disagree, and changing either
@@ -52,6 +52,11 @@ export default function BuyOptions({
   /** Tighter spacing for the sheet, which has less room than a page. */
   compact = false,
 }) {
+  /* THE PRICE AND EVERY SENTENCE AROUND IT, resolved for today in the
+     viewer's browser. Nothing in this component knows what the price is —
+     see components/buy/DirectOfferContext for why it cannot be a constant. */
+  const offer = useDirectOffer();
+
   return (
     <div>
       {/* ================= THE DIRECT OFFER =================
@@ -64,8 +69,24 @@ export default function BuyOptions({
           compact ? 'p-4' : 'p-5',
         ].join(' ')}
       >
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-soft">
-          {DIRECT_OFFER.eyebrow}
+        {/* THE OFFER'S NAME, ABOVE THE PANEL'S OWN LABEL — and only while
+            there is an offer. Two lines rather than one combined string:
+            "Christmas & New Year offer" is a reason the price is low and
+            "Direct-only price" is a statement of where it applies, and
+            collapsing them would lose whichever half the other replaced.
+            Both disappear on their own; see resolveDirectOffer(). */}
+        {offer.offerLabel ? (
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-accent">
+            {offer.offerLabel}
+          </p>
+        ) : null}
+        <p
+          className={[
+            'text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-soft',
+            offer.offerLabel ? 'mt-0.5' : '',
+          ].join(' ')}
+        >
+          {offer.eyebrow}
         </p>
 
         {/* THE TWO PRICES ON ONE BASELINE.
@@ -80,12 +101,13 @@ export default function BuyOptions({
             exactly the claim: not the price you pay here.
 
             THE SCREEN-READER LINE IS NOT DECORATION. Strike-through has no
-            audible equivalent, so a reader hears "₹13,999 ₹16,999" — two
+            audible equivalent, so a reader hears "₹14,999 ₹16,999" — two
             prices, no relationship. The `sr-only` span says which is which;
             `aria-hidden` on the visual pair stops it being read twice. */}
         <p className="sr-only">
-          {formatInr(DIRECT_PRICE_INR)} when you buy direct, instead of{' '}
-          {formatInr(MARKETPLACE_PRICE_INR)} on a marketplace.
+          {offer.hasSaving
+            ? `${offer.price} when you buy direct, instead of ${formatInr(MARKETPLACE_PRICE_INR)} on a marketplace.`
+            : `${offer.price} when you buy direct.`}
         </p>
         <p aria-hidden="true" className="mt-1.5 flex items-baseline gap-2.5">
           <span
@@ -94,7 +116,7 @@ export default function BuyOptions({
               compact ? 'text-[28px]' : 'text-4xl sm:text-[42px]',
             ].join(' ')}
           >
-            {formatInr(DIRECT_PRICE_INR)}
+            {offer.price}
           </span>
           {/* white/60, NOT white/40, AND IT IS A MEASURED VALUE.
 
@@ -110,15 +132,29 @@ export default function BuyOptions({
               It still reads as secondary: the struck figure is two sizes down
               from the price beside it, and size plus the strike carry the
               hierarchy. Contrast was never what was doing that work. */}
-          <s className="text-base font-medium text-white/60 decoration-white/50">
-            {formatInr(MARKETPLACE_PRICE_INR)}
-          </s>
+          {/* GATED ON THE SAVING, not rendered unconditionally. Once the
+              offer ends the direct price IS the marketplace price, and a
+              strike-through over a figure identical to the one beside it
+              reads as a rendering fault rather than as a discount. */}
+          {offer.hasSaving ? (
+            <s className="text-base font-medium text-white/60 decoration-white/50">
+              {formatInr(MARKETPLACE_PRICE_INR)}
+            </s>
+          ) : null}
         </p>
 
-        {hasDirectSaving() ? (
+        {offer.savingNote ? (
           <p className="mt-1.5 text-[13px] font-medium leading-snug text-accent-soft">
-            {DIRECT_OFFER.savingNote}
+            {offer.savingNote}
           </p>
+        ) : null}
+
+        {/* WHEN IT RUNS OUT. Small and quiet on purpose: it is a condition
+            on the offer above, not a second selling point, and the panel
+            already has one bold line and one accent line competing. It
+            removes itself the day after, with the label and the saving. */}
+        {offer.validTill ? (
+          <p className="mt-1 text-[11px] leading-snug text-white/55">{offer.validTill}</p>
         ) : null}
 
         <div className="mt-4">
@@ -127,10 +163,10 @@ export default function BuyOptions({
 
         {/* WHAT HAPPENS NEXT, under the button that causes it. The flow takes
             no payment, so the button cannot be allowed to imply one — this
-            line is the only thing standing between "Request at ₹13,999" and a
+            line is the only thing standing between "Request at ₹14,999" and a
             customer who thinks they have just bought a projector. */}
         <p className="mt-2.5 text-center text-xs leading-relaxed text-white/60">
-          {DIRECT_OFFER.smallPrint}
+          {offer.smallPrint}
         </p>
       </div>
 
@@ -141,7 +177,7 @@ export default function BuyOptions({
           skipping the sentence must not leave them with an unpriced choice. */}
       <div className={compact ? 'mt-5' : 'mt-6'}>
         <p className="mb-3 text-center text-[13px] text-white/55">
-          {DIRECT_OFFER.marketplaceLead}
+          {offer.marketplaceLead}
         </p>
         <StoreButtons withPrice tones={['btn-secondary', 'btn-secondary']} />
       </div>

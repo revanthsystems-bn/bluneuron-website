@@ -99,7 +99,7 @@ export const metadata = {
      * BOTH PRICES, DIRECT FIRST, AND NEITHER IS TYPED.
      *
      * `directOfferShort()` and `directOfferLine()` build both figures from
-     * DIRECT_PRICE_INR and MARKETPLACE_PRICE_INR — see the long note on them
+     * DIRECT_PRICE_AFTER_OFFER_INR and MARKETPLACE_PRICE_INR — see the note
      * in lib/site-config.js for why the cheaper number leads and what stops
      * that being a bait-and-switch.
      *
@@ -107,7 +107,7 @@ export const metadata = {
      * carries it, and here it would push the title to 76 characters — past
      * the 70 that scripts/validate-seo.js warns at and well past the ~60
      * Google actually renders, which would truncate the marketplace price
-     * out of the result and leave only ₹13,999 visible beside a product
+     * out of the result and leave only ₹14,999 visible beside a product
      * name. The brand is already in "BluNeuron IRIZ"; the suffix was the
      * expendable half.
      */
@@ -223,14 +223,14 @@ export default function ProductPage() {
 
               {/* THE TWO WAYS TO BUY. components/buy/BuyOptions carries both
                   prices, each attached to the button that honours it — the
-                  blue direct-only panel at ₹13,999 with its request button,
+                  blue direct-only panel at ₹14,999 with its request button,
                   then the marketplace row at ₹16,999.
 
                   THE SINGLE HEADLINE PRICE THAT USED TO BE HERE IS GONE, and
                   this is the page it mattered most on: it is the one a buyer
                   reads the price off before tapping Buy, so a figure that
                   belongs to only one of two purchase paths is a figure that
-                  misquotes the other by ₹3,000.
+                  misquotes the other by ₹2,000.
 
                   marketplacePriceCaveat() SURVIVES, below, and still says what
                   it always said: the marketplaces set their own selling price

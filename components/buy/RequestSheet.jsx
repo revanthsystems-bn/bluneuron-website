@@ -5,11 +5,10 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, X } from 'lucide-react';
 import useDialogBehaviour from '@/lib/useDialogBehaviour';
+import { useDirectOffer } from './DirectOfferContext';
 import { ROUTES } from '@/lib/routes';
 import { BRAND } from '@/lib/iriz';
 import {
-  DIRECT_OFFER,
-  DIRECT_PRICE_INR,
   formatInr,
   primarySupportPhone,
   telHref,
@@ -106,6 +105,7 @@ const EMPTY = {
 };
 
 export default function RequestSheet({ open, onClose }) {
+  const offer = useDirectOffer();
   const panelRef = useRef(null);
   const titleId = useId();
   const fieldId = useId();
@@ -333,7 +333,7 @@ export default function RequestSheet({ open, onClose }) {
                   Request {BRAND.fullName}
                 </h2>
                 <p className="mt-1 text-[13px] text-white/60">
-                  {formatInr(DIRECT_PRICE_INR)} · {DIRECT_OFFER.eyebrow.toLowerCase()}
+                  {offer.price} · {offer.eyebrow.toLowerCase()}
                 </p>
 
                 {/* THE STEP RAIL. `aria-current="step"` rather than colour
@@ -531,29 +531,35 @@ export default function RequestSheet({ open, onClose }) {
 /**
  * What is being requested, restated before the button that requests it.
  *
- * THE PRICE IS READ, not typed — `DIRECT_PRICE_INR` through `formatInr`, the
+ * THE PRICE IS READ, not typed — resolved by `useDirectOffer()`, the
  * same pair the blue card on the page outside uses, so the summary cannot
  * quote a different number from the card the customer pressed to get here.
  *
  * "Free delivery" is stated as a line item rather than buried in prose
  * because it is the one number a customer mentally adds to a quoted price,
- * and leaving it implicit is how a ₹13,999 quote becomes an argument on the
+ * and leaving it implicit is how a quoted price becomes an argument on the
  * confirmation call.
  */
 function Summary({ name, city }) {
+  const offer = useDirectOffer();
+
   return (
     <div>
       <dl className="divide-y divide-border-subtle overflow-hidden rounded-2xl border border-border bg-white/[0.02]">
         <Row term="Product" value={`${BRAND.fullName} × 1`} />
-        <Row term="Price" value={`${formatInr(DIRECT_PRICE_INR)} · direct-only`} />
+        {/* The qualifier is the panel's own label, lower-cased, not the
+            literal "direct-only": once the offer ends the direct price
+            equals the marketplace price and "direct-only" would be false on
+            the one screen the customer is about to agree to. */}
+        <Row term="Price" value={`${offer.price} · ${offer.eyebrow.toLowerCase()}`} />
         <Row term="Delivery" value="Free" />
         {parseName(name) ? <Row term="For" value={parseName(name)} /> : null}
         {parseCity(city) ? <Row term="To" value={parseCity(city)} /> : null}
       </dl>
 
       <p className="mt-4 text-[13px] leading-relaxed text-white/70">
-        You&rsquo;re requesting {BRAND.fullName} at the direct-only price of{' '}
-        <span className="font-semibold text-white">{formatInr(DIRECT_PRICE_INR)}</span>. Our team
+        You&rsquo;re requesting {BRAND.fullName} at the direct price of{' '}
+        <span className="font-semibold text-white">{offer.price}</span>. Our team
         will call you to confirm, share a secure payment link and arrange delivery.
       </p>
     </div>

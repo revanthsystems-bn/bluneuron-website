@@ -634,7 +634,7 @@ function started(extra = {}) {
     pincode: '',
     state: '',
     product: 'BluNeuron IRIZ',
-    directPriceInr: 13999,
+    directPriceInr: 14999,
     pagePath: '/',
     utmSource: '',
     utmMedium: '',
@@ -849,7 +849,7 @@ console.log('\nBuy interest — the alert rules:');
   eq(run.mails.length, 2, '"requested" sends an alert');
   ok(
     run.mails[1].subject.includes('Order request')
-      && run.mails[1].subject.includes('₹13,999')
+      && run.mails[1].subject.includes('₹14,999')
       && run.mails[1].subject.includes('Coimbatore'),
     'with the price and the city in the subject'
   );
@@ -863,6 +863,19 @@ console.log('\nBuy interest — the alert rules:');
     ok(
       other.mails[0]?.subject.includes('₹15,499'),
       'and the price is read from the payload, not hard-coded'
+    );
+  }
+  // THE PRICE MOVES WITH THE OFFER, and the subject has to move with it.
+  // From 1 January the site resolves the direct price to ₹16,999 and sends
+  // that instead; nothing in Code.gs changes, and nothing has to.
+  {
+    const after = runScript();
+    after.post(
+      addressed({ step: 'requested', directPriceInr: 16999, at: '2027-01-02 10:06:00' })
+    );
+    ok(
+      after.mails[0]?.subject.includes('₹16,999'),
+      'the after-offer price reaches the subject with no change to Code.gs'
     );
   }
   // Indian digit grouping, which is not every-three.

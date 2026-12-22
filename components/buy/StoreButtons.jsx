@@ -38,9 +38,9 @@ export default function StoreButtons({
    *
    * OFF BY DEFAULT, because the two rows that use this component want
    * different things. On the buy card (components/buy/BuyOptions) the store
-   * buttons sit directly under a blue panel quoting ₹13,999, and an unpriced
-   * "Buy on Flipkart" beside it reads as "buy this at ₹13,999 on Flipkart" —
-   * which is false by ₹3,000. There, the price goes ON the button, so the
+   * buttons sit directly under a blue panel quoting ₹14,999, and an unpriced
+   * "Buy on Flipkart" beside it reads as "buy this at ₹14,999 on Flipkart" —
+   * which is false by ₹2,000. There, the price goes ON the button, so the
    * figure and the destination cannot be separated by a skim.
    *
    * THE PRICE IS READ FROM CONFIG, never passed in. A caller supplying its

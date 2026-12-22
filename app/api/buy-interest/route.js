@@ -12,7 +12,7 @@ import {
   parsePincode,
   parseState,
 } from '@/lib/buy-interest';
-import { DIRECT_PRICE_INR, primarySupportPhone } from '@/lib/site-config';
+import { primarySupportPhone, resolveDirectOffer } from '@/lib/site-config';
 import { BRAND } from '@/lib/iriz';
 
 /**
@@ -357,7 +357,15 @@ export async function POST(request) {
         state: state ?? '',
         product: BRAND.fullName,
         // READ FROM CONFIG, NEVER FROM THE BODY. See the header note.
-        directPriceInr: DIRECT_PRICE_INR,
+        //
+        // RESOLVED PER REQUEST, not at build. This route runs on the Worker
+        // when the customer presses the button, so its clock is live and
+        // `resolveDirectOffer()` defaults to the real IST date — which means
+        // the price written to the Sheet and quoted in the alert email is
+        // the one that was on the page when they asked, across the end of
+        // the offer, with no redeploy. Code.gs formats whatever arrives and
+        // types no price of its own, so the two cannot disagree.
+        directPriceInr: resolveDirectOffer().priceInr,
         pagePath: capped(body.pagePath, 120) || '/',
         utmSource: capped(body.utmSource),
         utmMedium: capped(body.utmMedium),

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRequestFlow } from './BuyProvider';
-import { DIRECT_OFFER } from '@/lib/site-config';
+import { useDirectOffer } from './DirectOfferContext';
 
 /**
  * The one affordance that opens the request flow.
@@ -15,19 +15,26 @@ import { DIRECT_OFFER } from '@/lib/site-config';
  * A <button>, not a link: it opens a dialog on this page rather than
  * navigating. `aria-haspopup="dialog"` says so before the press happens.
  *
- * THE LABEL DEFAULTS TO THE CONFIGURED ONE — `DIRECT_OFFER.cta`, which is
- * built from DIRECT_PRICE_INR in lib/site-config.js, so "Request at ₹13,999"
- * cannot drift from the price in the box above it. Call sites that need a
+ * THE LABEL DEFAULTS TO THE RESOLVED ONE — `cta` from `useDirectOffer()`,
+ * so "Request at ₹14,999" cannot drift from the price in the box above it,
+ * and both change together the day the offer ends. Call sites that need a
  * shorter label (the sticky bar says just "Request", where the price is
  * already in the bar beside it) pass children.
+ *
+ * THE DEFAULT CANNOT BE A DEFAULT PARAMETER any more, because it is a hook
+ * call and hooks cannot run in a parameter list. `children ?? offer.cta`
+ * below is the same behaviour: an explicit label wins, and nothing else
+ * reaches for the price.
  */
 export default function RequestButton({
   className = 'btn-primary',
-  children = DIRECT_OFFER.cta,
+  children,
   onClick,
   ...rest
 }) {
   const { openRequestFlow } = useRequestFlow();
+  const offer = useDirectOffer();
+  const label = children ?? offer.cta;
 
   /*
    * `onClick` is COMPOSED, never spread. With `{...rest}` landing after our
@@ -48,7 +55,7 @@ export default function RequestButton({
       className={className}
       {...rest}
     >
-      {children}
+      {label}
     </button>
   );
 }

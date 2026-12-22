@@ -146,8 +146,8 @@ export default function BuySection() {
 
                 It used to be a 48px `MARKETPLACE.priceInr` with "Inclusive of
                 all taxes" under it, and with two prices in play a single
-                headline figure can only be wrong: ₹13,999 above a Flipkart
-                button misquotes Flipkart by ₹3,000, and ₹16,999 above a
+                headline figure can only be wrong: ₹14,999 above a Flipkart
+                button misquotes Flipkart by ₹2,000, and ₹16,999 above a
                 "Request" button misquotes us by the same amount in the other
                 direction. Both prices are now stated inside
                 components/buy/BuyOptions, each one attached to the button

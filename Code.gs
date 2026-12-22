@@ -11,12 +11,21 @@
  * ===========================================================================
  * WHAT IS NEW IN THIS VERSION: "buy_interest"
  * ===========================================================================
- * The website now offers a DIRECT price (₹13,999, against ₹16,999 on the
- * marketplaces) through a three-step request form. It posts three times for
- * one customer, all carrying the same `leadId`, and this script upserts them
- * into ONE row of a "Buy interest" tab — newest at the top — and emails
+ * The website offers a DIRECT price — lower than the marketplaces while an
+ * offer is running — through a three-step request form. It posts three times
+ * for one customer, all carrying the same `leadId`, and this script upserts
+ * them into ONE row of a "Buy interest" tab — newest at the top — and emails
  * BUY_ALERT_EMAILS when a lead first appears and again when the order is
  * actually requested.
+ *
+ * NO PRICE IS WRITTEN DOWN IN THIS FILE, and that is why this script did not
+ * have to be redeployed when the Christmas & New Year offer started. The
+ * website resolves the direct price per request (it is a function of the
+ * date now, not a constant) and sends it as `directPriceInr`;
+ * formatInrForAlert() renders whatever arrives. A literal anywhere in here
+ * would be a price that can only be corrected by a hand redeploy of this
+ * script, which is the one deployment step on this project that nothing
+ * automates.
  *
  * THE TAB IS CREATED ON THE FIRST REQUEST. Nothing has to be set up by hand:
  * post one lead and the tab, its sixteen headers, its frozen header row and

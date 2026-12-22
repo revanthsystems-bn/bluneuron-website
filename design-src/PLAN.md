@@ -114,7 +114,7 @@ rendered to 2x with `design-src/render.mjs`, using real photos from
 | File | Why it has to go | Replacement |
 |---|---|---|
 | `detail/11-apps-10000.png` | Google TV home screen; Netflix, Disney+, Prime Video, Spotify, YouTube and Play marks; AI-garbled film posters | Generic Android launcher, generic tiles, no third-party marks |
-| `detail/09-screen-size.png` | Screen ladder starts at **35"**; sub-head says "1.4–5 meters" | **NOT replaced** — original kept, values edited to 40"–200" at 1.0/1.9/3.2/5.1 m, 20 Dec 2026 |
+| `detail/09-screen-size.png` | Screen ladder starts at **35"**; sub-head says "1.4–5 meters"; third tag reads `75'` (feet) | **NOT replaced** — original kept, values edited to 40"–200" at 1.0/1.9/3.2/5.1 m, 20 Dec 2026; `75'` → `75"` 22 Dec 2026 |
 | `detail/02-spec-sheet.png` | Prints "**35-200 Inch** Projection Size", "0.9M-5M" and "1:1" | **NOT replaced** — original kept, values edited to 40"–200", 1.0–5.1 m, 1.15:1, 20 Dec 2026 |
 
 Same canvas size and visual weight in each case, so no layout changes

@@ -226,7 +226,7 @@ export default function Hero() {
           </p>
 
           {/* THE BUY ROW LEADS WITH THE DIRECT REQUEST.
-              components/hero/HeroBuyButton renders "Request at ₹13,999
+              components/hero/HeroBuyButton renders "Request at ₹14,999
               (direct)" as the primary, then one secondary button per listed
               marketplace. BELOW 1024px the store buttons are `hidden` and the
               "Other stores" link under this row stands in for them — three

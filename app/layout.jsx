@@ -9,9 +9,11 @@ import { CartProvider } from '@/components/cart/CartContext';
 import CartDrawer from '@/components/cart/CartDrawer';
 import NotifyProvider from '@/components/notify/NotifyProvider';
 import BuyProvider from '@/components/buy/BuyProvider';
+import DirectOfferProvider from '@/components/buy/DirectOfferContext';
 import MetaPixel from '@/components/MetaPixel';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
 import { SITE_URL } from '@/lib/site';
+import { istToday } from '@/lib/site-config';
 import { OG_IMAGE } from '@/lib/seo';
 import { ANIM_GATE } from '@/lib/anim-gate';
 import { Analytics } from '@vercel/analytics/next';
@@ -167,6 +169,22 @@ export default function RootLayout({ children }) {
           {/* AccountProvider wraps CartProvider, not the other way round:
               Phase 2 syncs the basket to the signed-in account, so the cart
               needs to be able to read the session and never the reverse. */}
+          {/* ===================================================
+              THE DIRECT PRICE, AND WHY THE DATE IS PASSED IN.
+              ===================================================
+              `istToday()` runs HERE, in a server component, which on a
+              prerendered route means it runs at BUILD time and the build
+              date is baked into the HTML. That is the point: the provider
+              below is a client component, and handing it the same string
+              the server rendered with is what makes its first client render
+              identical to the server's. It then reads the real date in an
+              effect and corrects itself, which is how the offer can expire
+              on a page that was cached weeks earlier.
+
+              Reading the clock inside the client component instead would be
+              a hydration mismatch on every day after the offer ends. See
+              components/buy/DirectOfferContext. */}
+          <DirectOfferProvider buildToday={istToday()}>
           <AccountProvider>
             <CartProvider>
               <NotifyProvider>
@@ -208,6 +226,7 @@ export default function RootLayout({ children }) {
               </NotifyProvider>
             </CartProvider>
           </AccountProvider>
+          </DirectOfferProvider>
         </MotionConfig>
         {/* VERCEL-ONLY. @vercel/analytics reports to the Vercel dashboard of
             the deployment serving the page; there is no dashboard behind it

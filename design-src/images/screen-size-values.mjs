@@ -3,7 +3,7 @@
  * — the photographic screens, the projector, the perspective floor and the
  * headline — alone.
  *
- * Four kinds of edit, because the image has four kinds of text:
+ * Five kinds of edit, because the image has five kinds of text:
  *
  *   PERSPECTIVE  the four distance labels lie on the diagram's floor plane,
  *                each rotated, sheared and scaled differently. A six-
@@ -25,6 +25,11 @@
  *                re-rendered — a lossless copy on a flat ground — so the
  *                original's own type stays pixel-exact and only the number
  *                is new.
+ *
+ *   COPIED      the 75" tag was missing the second stroke of its double
+ *                prime. Nothing is rendered for it at all: the tag's own
+ *                first stroke is lifted as a coverage map and composited
+ *                6px to its right, so the glyph is the artwork's.
  *
  *   SOFTENED     every redraw gets a small blur. The original labels are
  *                visibly soft (the artwork was composited at a smaller size
@@ -332,7 +337,74 @@ for (const L of LABELS) {
 }
 
 /* ================================================================== *
- * 3 and 4. The sub-head and the badge, by TRANSLATE-AND-PATCH.
+ * 3. The 75" tag's missing second prime.
+ *
+ * The third screen is tagged `75'` — ONE stroke, a single prime, which
+ * means FEET — where the other three tags carry the double prime that
+ * means inches. It is the supplier's own typo, and design-src/README.md
+ * listed it alongside two other defects it called unfixable "because
+ * fixing them means moving drawn geometry, which is a redraw".
+ *
+ * THAT REASONING IS RIGHT ABOUT THE OTHER TWO AND WRONG ABOUT THIS ONE.
+ * The smallest rectangle really is drawn at 35:200 while labelled 40",
+ * and the tick spacing along the floor really was never metric: both are
+ * drawn geometry and both would need the diagram rebuilt. This tag is
+ * not geometry, it is type — the same kind of thing the 35" tag above
+ * already is — and the fix is one more stroke beside the one that is
+ * there.
+ *
+ * NOTHING IS RE-RENDERED. The second stroke is the tag's OWN first
+ * stroke, lifted as a coverage map and composited 6px to its right, so
+ * the finished prime is the artwork's own glyph at the artwork's own
+ * size carrying the artwork's own softness — not a Montserrat
+ * approximation sitting next to the real thing. It is the same
+ * reasoning as the TRANSLATED edits in section 4 below, and it is why
+ * this section calls no renderFlat() and takes no soften(): the
+ * softness is already in the pixels being copied.
+ *
+ * THE 6px PITCH IS MEASURED, NOT CHOSEN. The `125"` tag sets its two
+ * 3px strokes at x531 and x537, and the `200"` tag its two 4px strokes
+ * at x599 and x606 — a 3px gap in both. This tag's stroke is 3px wide,
+ * so 3px of gap puts the second one at +6.
+ *
+ * THERE IS NOTHING TO INPAINT, which is what makes this the cheapest
+ * edit in the file. The ground the new stroke lands on is empty: the
+ * brightest pixel anywhere in x467..500, y531..544 is 62, against a
+ * stroke that peaks at 255, and the screen's own right edge is out at
+ * x~487. No glyph is being removed, so no hole is being filled.
+ * ================================================================== */
+let primeDraw = null;
+{
+  const src = { x0: 464, y0: 535, x1: 466, y1: 540 };
+  const PITCH = 6;
+
+  /* The tag's local ground, read from the dark artwork just right of the
+     glyph rather than assumed: this stroke sits on the game image, not on
+     the black floor, so a fixed threshold would misread its coverage. */
+  const ground = [];
+  for (let y = src.y0 - 2; y <= src.y1 + 2; y++) {
+    for (let x = src.x1 + 2; x <= src.x1 + 14; x++) ground.push(lumAt(x, y));
+  }
+  ground.sort((a, b) => a - b);
+  const bg = ground[Math.floor(ground.length / 2)];
+
+  const cover = [];
+  for (let y = src.y0; y <= src.y1; y++) {
+    for (let x = src.x0; x <= src.x1; x++) {
+      const a = (lumAt(x, y) - bg) / (255 - bg);
+      if (a > 0.002) cover.push([x + PITCH, y, Math.min(1, a)]);
+    }
+  }
+  primeDraw = { x0: src.x0 + PITCH, y0: src.y0, x1: src.x1 + PITCH, y1: src.y1 };
+  pending.push({ id: '75prime', cover, sigma: 0 });
+  console.log(`
+75" tag: second prime copied from x${src.x0}..${src.x1}`
+    + ` to x${primeDraw.x0}..${primeDraw.x1} (ground ${bg.toFixed(0)},`
+    + ` ${cover.length}px drawn, no soften — it is already soft)`);
+}
+
+/* ================================================================== *
+ * 4 and 5. The sub-head and the badge, by TRANSLATE-AND-PATCH.
  *
  * Both lines are mostly unchanged words — "meters optimal projection
  * distance", "Throw Ratio" — set on a flat ground (pure black, pure white).
@@ -450,7 +522,7 @@ const blocks = [];
 await browser.close();
 
 /* ================================================================== *
- * 5. Composite.
+ * 6. Composite.
  * ================================================================== */
 
 /** A small Gaussian on the coverage map only — never on the background. */
@@ -494,7 +566,9 @@ function soften(cover, sigma) {
    dropped into them reads as pasted. The sub-head and badge are crisp in the
    original and get none. */
 for (const p of pending) {
-  for (const [x, y, a] of soften(p.cover, 0.45)) {
+  /* `sigma` is per-entry now, and the 75" prime passes 0: it is copied
+     artwork, already carrying the softness the others have to be given. */
+  for (const [x, y, a] of soften(p.cover, p.sigma ?? 0.45)) {
     if (x < 0 || y < 0 || x >= W || y >= H) continue;
     const i = idx(x, y);
     for (let c = 0; c < 3; c++) buf[i + c] = buf[i + c] * (1 - a) + 255 * a;
@@ -542,6 +616,7 @@ await sharp(out, { raw: { width: W, height: H, channels: 3 } })
   const regions = [
     ...LABELS.map((l) => l.box),
     tagDraw,
+    primeDraw,
     ...blocks.map((b) => b.clear),
   ];
   const inside = (x, y) => regions.some((r) => x >= r.x0 - 2 && x <= r.x1 + 2 && y >= r.y0 - 2 && y <= r.y1 + 2);
