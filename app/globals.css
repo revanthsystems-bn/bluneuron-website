@@ -3282,9 +3282,23 @@ html.js-anim [data-reveal][data-reveal-in] .tick-path {
 
     .reviews-runway[data-pinned] .reviews-strip {
       height: 100%;
-      /* Centres a card SHORTER than the stage — a one-line Google review
-         should sit in the middle of the screen, not hang from the top. */
-      align-items: center;
+      /*
+       * TOP-ALIGNED, SO EVERY CARD HANGS FROM THE HEADING.
+       *
+       * This was `center`, on the reasoning that a one-line Google review
+       * should sit in the middle of the screen rather than hang from the
+       * top. That was right when the heading scrolled away and the card was
+       * alone on the screen. It is wrong now that the heading is pinned
+       * above it: centring a short card in a 500px track pushes it ~260px
+       * down, which draws a band of empty black BETWEEN the heading and the
+       * card — and because the offset depends on each card's height, the
+       * card's top edge jumped around as the row slid past.
+       *
+       * Top-aligned, every card starts at the same y, directly under the
+       * rating pill, and whatever space is left over falls at the bottom
+       * where the counter already lives.
+       */
+      align-items: flex-start;
       /*
        * HALF THE LEFTOVER WIDTH, AND THAT EXACT VALUE IS WHAT MAKES THE
        * CARDS LINE UP WITH THE COUNTER.
@@ -3312,12 +3326,18 @@ html.js-anim [data-reveal][data-reveal-in] .tick-path {
     }
 
     .reviews-runway[data-pinned] .reviews-cell {
-      /* A definite height, which is what lets the screenshot inside
-         resolve its own `height: 100%` and fit the viewport. */
+      /* A definite height, which is what the card's own `max-height: 100%`
+         resolves against. */
       height: 100%;
       max-width: 360px;
       display: flex;
-      align-items: center;
+      /* THE CARD HANGS FROM THE TOP OF THE CELL — and it is THIS rule that
+         decides it, not the strip's. The cell is already the full height of
+         the track, so the strip's `align-items` only positions the cell;
+         the card's vertical position inside it is settled here. Both were
+         `center`, and changing only the strip moved a short card by 26px
+         and left the other 150 where they were. */
+      align-items: flex-start;
     }
 
     .reviews-runway[data-pinned] .reviews-card {
