@@ -12,6 +12,7 @@ import { useCart } from './cart/CartContext';
 import { runBuyNow } from '@/lib/commerce';
 import { COMMERCE_ENABLED } from '@/lib/launch';
 import { NAV_ITEMS, ROUTES } from '@/lib/routes';
+import { trackGaEvent } from '@/lib/googleAnalytics';
 import RequestButton from '@/components/buy/RequestButton';
 import { SHOW_BUY } from '@/lib/site-config';
 import { NOTIFY_SOURCES } from '@/lib/web3forms';
@@ -154,8 +155,34 @@ export default function Header({ overlay = false, heroTheme = 'dark' }) {
    * "you are here". Everything else matches on prefix so a future
    * /support/faq still marks "Support".
    */
-  const isCurrent = (item) =>
-    item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
+  const isCurrent = (item) => {
+    // An ANCHOR is never "the page you are on". `/#reviews` would not match
+    // either branch below anyway, but saying so here is what stops the next
+    // anchor item from being given an `exact` and quietly highlighting the
+    // homepage. "You are here" is about which document is open, and a
+    // fragment does not change that.
+    if (item.anchor) return false;
+    return item.exact
+      ? pathname === item.href
+      : pathname === item.href || pathname.startsWith(`${item.href}/`);
+  };
+
+  /**
+   * A nav click worth counting.
+   *
+   * ONLY the items carrying an `event` (NAV_ITEMS in lib/routes.js), which
+   * today is the Reviews anchor alone. Every other tab is a navigation and
+   * therefore already a `page_view` in GA4; counting those again would double
+   * every masthead click and tell us nothing the page report does not. An
+   * in-page scroll is the one nav action that produces no other signal.
+   *
+   * The slug and nothing else. `trackGaEvent` is a no-op when GA is absent —
+   * no measurement ID, an ad blocker, localhost — so this can never stand
+   * between a visitor and the link they just pressed.
+   */
+  const onNavClick = (item) => {
+    if (item.event) trackGaEvent('nav_click', { item: item.event });
+  };
 
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 300, damping: 40 });
@@ -370,6 +397,7 @@ export default function Header({ overlay = false, heroTheme = 'dark' }) {
               <a
                 key={item.label}
                 href={item.href}
+                onClick={() => onNavClick(item)}
                 // `aria-current="page"` is the half of the active state that
                 // is not a colour. The tint below is invisible to a screen
                 // reader and, at this contrast, easy to miss at a glance;
@@ -456,7 +484,16 @@ export default function Header({ overlay = false, heroTheme = 'dark' }) {
                 <a
                   key={item.label}
                   href={item.href}
-                  onClick={() => setMobileOpen(false)}
+                  // Closing the panel is what every row here already does,
+                  // and the anchor needs it MORE than the others rather than
+                  // less: a page-to-page row unmounts the panel by
+                  // navigating, while `/#reviews` on the homepage changes no
+                  // route at all, so without this the menu would stay open
+                  // over the section it just scrolled to.
+                  onClick={() => {
+                    onNavClick(item);
+                    setMobileOpen(false);
+                  }}
                   aria-current={current ? 'page' : undefined}
                   // `py-3` on a full-width row is a ~44px target, which is
                   // the floor for a thumb. Do not tighten it to match the

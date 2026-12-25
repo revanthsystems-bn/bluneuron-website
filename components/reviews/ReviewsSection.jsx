@@ -5,6 +5,7 @@ import Reveal from '@/components/Reveal';
 import ReviewLightbox from '@/components/reviews/ReviewLightbox';
 import { trackGaEvent } from '@/lib/googleAnalytics';
 import { SOCIAL_LINKS } from '@/lib/iriz';
+import { REVIEWS_ANCHOR } from '@/lib/routes';
 import {
   REVIEWS_OVERRIDE_PARAM,
   REVIEWS_OVERRIDE_VALUE,
@@ -218,8 +219,22 @@ export default function ReviewsSection() {
   if (reviews.length === 0) return null;
 
   return (
+    /*
+     * `scroll-mt-20` IS THE MASTHEAD'S HEIGHT, and it is why the eyebrow is
+     * not under the bar when the Reviews tab is pressed. The header is
+     * `h-20` (80px) at the top of the page and `h-16` (64px) once scrolled
+     * past 24px — an anchor jump from anywhere lands in the scrolled state,
+     * so 80px clears the bar with 16px to spare and the taller state is
+     * covered too. Same number on a phone and a laptop because the bar is
+     * the same height on both. Matches `#why-iriz` and every other
+     * scroll target on this page; do not tune it in isolation.
+     *
+     * The id comes from the registry, not typed here: lib/routes.js builds
+     * REVIEWS_HREF from the same constant, so the masthead link and this
+     * element cannot drift apart into a fragment that matches nothing.
+     */
     <section
-      id="reviews"
+      id={REVIEWS_ANCHOR}
       className="relative scroll-mt-20 border-b border-border-subtle bg-black-soft pb-20 pt-24 min-[700px]:pt-28"
     >
       {/*

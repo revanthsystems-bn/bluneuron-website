@@ -205,6 +205,124 @@ for (const review of REVIEWS) {
 }
 
 // ---------------------------------------------------------------------------
+// D) THE MASTHEAD TAB
+// ---------------------------------------------------------------------------
+/*
+ * READ OUT OF lib/routes.js's SOURCE, like SITE_URL above, rather than
+ * imported. routes.js reaches for './iriz' and './site-config' without file
+ * extensions — fine through the bundler, unresolvable in plain Node — so
+ * importing it here would mean this whole suite needed a browser or a build
+ * to run. The regexes below are deliberately loose about whitespace and
+ * strict about the three things that actually break: the gate, the href and
+ * the position.
+ */
+const routesSource = readFileSync(path.join(ROOT, 'lib', 'routes.js'), 'utf8');
+
+ok('routes.js imports the consent gate',
+  /import\s*\{[^}]*hasPublishedReviews[^}]*\}\s*from\s*'\.\/reviews'/.test(routesSource));
+
+// The tab is behind the gate, not unconditional. This is the assertion that
+// matters: an unconditional tab would survive every other check here and
+// then link to an anchor that is not on the page.
+ok('the Reviews tab is gated on hasPublishedReviews()',
+  /hasPublishedReviews\(\)[\s\S]{0,120}label:\s*'Reviews'/.test(routesSource));
+
+ok('the tab points at REVIEWS_HREF, not a typed string',
+  /label:\s*'Reviews',\s*href:\s*REVIEWS_HREF/.test(routesSource));
+ok('the tab carries the GA4 label', /label:\s*'Reviews'[^}]*event:\s*'reviews'/.test(routesSource));
+ok('the tab is marked as an anchor', /label:\s*'Reviews'[^}]*anchor:\s*true/.test(routesSource));
+
+ok("REVIEWS_HREF is built from the home route and the anchor",
+  /export const REVIEWS_HREF = `\$\{ROUTES\.home\}#\$\{REVIEWS_ANCHOR\}`/.test(routesSource));
+check('the anchor is "reviews"',
+  /export const REVIEWS_ANCHOR = '([^']+)'/.exec(routesSource)?.[1], 'reviews');
+
+/*
+ * DECLARED BEFORE NAV_ITEMS USES IT. A `const` below its reader is in the
+ * temporal dead zone, and the failure is not subtle — the module throws on
+ * import and every page 500s — but it is also exactly the kind of thing a
+ * later tidy-up reorders without thinking.
+ */
+ok('REVIEWS_HREF is declared above NAV_ITEMS',
+  routesSource.indexOf('export const REVIEWS_HREF') < routesSource.indexOf('export const NAV_ITEMS'));
+
+// Between Compare and Support, which is where the brief put it and where it
+// reads: everything before helps you choose, everything after assumes you have.
+const navBlock = /export const NAV_ITEMS = \[([\s\S]*?)\n\];/.exec(routesSource)?.[1] || '';
+const navOrder = [...navBlock.matchAll(/label:\s*'([^']+)'/g)].map((m) => m[1]);
+check('the nav order', navOrder, ['Shop', 'IRIZ', 'Compare', 'Reviews', 'Support']);
+
+// The section's id is the constant, not a typed "reviews" that can drift.
+const sectionSource = readFileSync(
+  path.join(ROOT, 'components', 'reviews', 'ReviewsSection.jsx'), 'utf8');
+ok('the section takes its id from REVIEWS_ANCHOR', /id=\{REVIEWS_ANCHOR\}/.test(sectionSource));
+ok('the section reserves the masthead height', /scroll-mt-20/.test(sectionSource));
+
+// Smooth scrolling is off for anyone who asked for less motion. Lenis already
+// refuses to mount under that preference; the CSS rule is the other half and
+// was missing.
+const cssSource = readFileSync(path.join(ROOT, 'app', 'globals.css'), 'utf8');
+ok('reduced motion turns off smooth scrolling',
+  /@media \(prefers-reduced-motion: reduce\)\s*\{\s*html\s*\{\s*scroll-behavior:\s*auto;/.test(cssSource));
+
+// ---------------------------------------------------------------------------
+// E) THE RENDERED PAGES  (opt-in: --rendered <base-url>)
+// ---------------------------------------------------------------------------
+/*
+ * The masthead tab is only useful if the thing it points at is on the page it
+ * lands on, and that is a fact about SERVED HTML rather than about any module
+ * here. Two routes, because they fail differently:
+ *
+ *   /        the tab AND the target. A link to an id on the same page.
+ *   /specs   the tab and NO target, which is the cross-page case — the
+ *            browser is expected to load / and then find the id there. If
+ *            `#reviews` ever appeared on /specs it would mean the section had
+ *            escaped the homepage.
+ *
+ * Checked against the server HTML, not a browser, deliberately: that is what
+ * proves the link works before hydration and with JavaScript off.
+ */
+const renderedAt = process.argv.indexOf('--rendered');
+const base = renderedAt > -1 ? (process.argv[renderedAt + 1] || '').replace(/\/+$/, '') : '';
+
+if (!base) {
+  console.log('\nE. the rendered pages — SKIPPED (needs --rendered <base-url>)');
+} else {
+  console.log(`\nE. the rendered pages at ${base}`);
+  for (const route of ['/', '/specs', '/support', '/legal/privacy']) {
+    const res = await fetch(`${base}${route}`, { headers: { 'user-agent': 'test-reviews' } });
+    ok(`${route} responds 200`, res.ok);
+    if (!res.ok) continue;
+    const html = await res.text();
+
+    // The tab, on every page the masthead appears on. Counted rather than
+    // tested for presence: it is rendered twice on purpose (the laptop nav
+    // and the mobile panel share NAV_ITEMS), and a count of one would mean
+    // the hamburger had lost it.
+    const tabs = (html.match(/href="\/#reviews"/g) || []).length;
+    ok(`${route} carries the Reviews tab`, tabs >= 1, `(${tabs} link(s))`);
+
+    const hasSection = /id="reviews"/.test(html);
+    if (route === '/') {
+      ok('/ carries the section the tab points at', hasSection);
+      // In the SERVER HTML, which is the whole point: consented reviews are
+      // prerendered, so the anchor resolves on a cold load with no bundle.
+      for (const review of consented) {
+        ok(`/ prerenders [${review.id}]`, html.includes(review.jpg));
+        ok(`/ prerenders the transcript of [${review.id}]`,
+          html.includes(review.transcript.slice(0, 40).replace(/&/g, '&amp;')));
+      }
+      ok('/ states the footer line', html.includes('Only phone numbers and customer names are hidden'));
+      // The two things that must NOT be there.
+      ok('/ emits no aggregateRating', !/aggregateRating/i.test(html));
+      ok('/ emits no Review schema', !/"@type"\s*:\s*"Review"/i.test(html));
+    } else {
+      ok(`${route} does NOT carry the section`, !hasSection);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 if (failures.length) {
   console.error('\ntest:reviews FAILED\n');
   for (const f of failures) console.error(`  ✗ ${f}\n`);

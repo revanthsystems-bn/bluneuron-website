@@ -29,6 +29,27 @@
     scroll-behavior: smooth;
   }
 
+  /*
+   * ...BUT NOT WHEN THE VISITOR HAS ASKED FOR LESS MOTION.
+   *
+   * components/SmoothScroll already refuses to mount Lenis under
+   * prefers-reduced-motion, which was only half the job: the rule above is
+   * CSS and applied regardless, so every in-page link on the site still
+   * animated its way down the page for exactly the people who asked it not
+   * to. Lenis being off made that worse rather than better — the native
+   * smooth scroll it had been masking was the thing left running.
+   *
+   * It matters most for the masthead's Reviews tab, which is the only nav
+   * item that scrolls rather than navigates, but this is sitewide on purpose:
+   * the hero's scroll cue, `/#buy` and the policy pages' contents rails all
+   * read the same preference.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
   body {
     background-color: #000000;
     color: #ffffff;
