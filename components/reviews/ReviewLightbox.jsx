@@ -2,7 +2,14 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import useDialogBehaviour from '@/lib/useDialogBehaviour';
-import { reviewAlt, reviewMetaParts, reviewerName } from '@/lib/reviews';
+import { Stars } from '@/components/GoogleRatingBadge';
+import {
+  isGoogleReview,
+  reviewAlt,
+  reviewInitial,
+  reviewMetaParts,
+  reviewerName,
+} from '@/lib/reviews';
 
 /**
  * The screenshot, full size, over a scrim.
@@ -95,7 +102,9 @@ export default function ReviewLightbox({ reviews, index, onClose, onPrev, onNext
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label={`Customer message from ${name}`}
+        aria-label={
+          isGoogleReview(review) ? `Google review from ${name}` : `Customer message from ${name}`
+        }
         className="relative flex max-h-full w-full max-w-[520px] flex-col"
         onClick={(e) => e.stopPropagation()}
         onTouchStart={onTouchStart}
@@ -119,23 +128,64 @@ export default function ReviewLightbox({ reviews, index, onClose, onPrev, onNext
           </button>
         </div>
 
-        <div className="min-h-0 overflow-y-auto rounded-2xl border border-border-subtle bg-black-surface">
-          {/* `eager` here, unlike the card: by the time this mounts the
-              visitor has asked for this exact image, so there is nothing to
-              defer. Intrinsic width/height again, so the panel does not
-              resize under them as it decodes. */}
-          <picture>
-            <source srcSet={review.webp} type="image/webp" />
-            <img
-              src={review.jpg}
-              alt={reviewAlt(review)}
-              width={review.width}
-              height={review.height}
-              decoding="async"
-              className="h-auto w-full"
-            />
-          </picture>
-        </div>
+        {isGoogleReview(review) ? (
+          /*
+            A GOOGLE REVIEW OPENS AS TEXT, NOT AS ITS SCREENSHOT.
+            It is reached from "Read more" on a phone card, which exists
+            precisely because the post was too long to read in place — and
+            answering that with a 606px-wide capture shrunk into a phone
+            would be the same problem in a modal. The capture is the right
+            artefact on a laptop, where it renders near its native size and
+            carries Google's own chrome; here the words are the point.
+
+            Set on white, like the card it came from, because this is a
+            quotation from somebody else's page and it should not be
+            re-skinned into our dark surface as if we had written it.
+          */
+          <div className="min-h-0 overflow-y-auto rounded-2xl bg-white px-5 py-5">
+            <div className="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold text-white"
+                style={{ background: '#1a73e8' }}
+              >
+                {reviewInitial(review)}
+              </span>
+              <div className="min-w-0">
+                <p className="text-[15px] font-semibold leading-tight text-[#202124]">
+                  {review.name}
+                </p>
+                {review.localGuide && (
+                  <p className="text-[12px] leading-tight text-[#5f6368]">Local Guide</p>
+                )}
+              </div>
+            </div>
+
+            <Stars value={review.stars} size={15} empty="#dadce0" className="mt-3" />
+
+            {/* 16px here rather than the card's 15px: this view exists to be
+                read, and it has the whole panel to do it in. */}
+            <p className="mt-3 text-[16px] leading-[1.6] text-[#202124]">{review.text}</p>
+          </div>
+        ) : (
+          <div className="min-h-0 overflow-y-auto rounded-2xl border border-border-subtle bg-black-surface">
+            {/* `eager` here, unlike the card: by the time this mounts the
+                visitor has asked for this exact image, so there is nothing to
+                defer. Intrinsic width/height again, so the panel does not
+                resize under them as it decodes. */}
+            <picture>
+              <source srcSet={review.webp} type="image/webp" />
+              <img
+                src={review.jpg}
+                alt={reviewAlt(review)}
+                width={review.width}
+                height={review.height}
+                decoding="async"
+                className="h-auto w-full"
+              />
+            </picture>
+          </div>
+        )}
 
         <div className="mt-3 flex items-center justify-between gap-3">
           <div className="min-w-0">

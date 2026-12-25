@@ -538,6 +538,70 @@ ok('the laptop layout is a three-column masonry', /columns: 3;/.test(cssSource))
 ok('the masonry does not split a card across columns',
   /break-inside: avoid;/.test(cssSource));
 
+/*
+ * THE PINNED PHONE VIEW'S FOUR RULES.
+ *
+ * Every one of these is invisible in a screenshot of a settled page and
+ * every one has already been got wrong once in this component, so they are
+ * asserted against the source rather than trusted to a review.
+ */
+
+// 1. THE HEADER IS INSIDE THE STAGE. That is the whole reason the eyebrow,
+//    the heading and the rating pill survive the pin — the stage is what
+//    sticks. Moved back outside, it scrolls away on the first card and
+//    nothing else in this suite would notice.
+ok('the header is inside the sticky stage',
+  sectionSource.indexOf('className="reviews-stage"')
+    < sectionSource.indexOf('className="reviews-head"'));
+ok('the track comes after the header',
+  sectionSource.indexOf('className="reviews-head"')
+    < sectionSource.indexOf('className="reviews-track"'));
+ok('the stage keeps the header at its natural height',
+  /\.reviews-runway\[data-pinned\] \.reviews-head \{[\s\S]{0,120}flex: 0 0 auto;/.test(cssSource));
+
+// 2. HALF A SCREEN PER CARD. `n * 0.5` screens in total — four for eight
+//    cards. The runway is the rest after the stage's own screen, and the
+//    two have to be derived from one number or they drift apart.
+check('half a screen per card',
+  /const SCREENS_PER_CARD = ([\d.]+);/.exec(sectionSource)?.[1], '0.5');
+ok('the runway is `n * SCREENS_PER_CARD - 1` screens',
+  /runway: Math\.max\(\s*0,\s*\(reviews\.length \* SCREENS_PER_CARD - 1\) \* stage\.clientHeight\s*\)/
+    .test(sectionSource));
+
+// 3. THE SETTLE, AND ITS ESCAPE HATCH. A snap with no dead zone at the ends
+//    turns the section into a trap the reader has to out-run.
+ok('scrolling settles on the nearest card', /scrollPageTo\(window\.scrollY \+ delta\)/.test(sectionSource));
+ok('the settle is handed to Lenis, not to two competing animations',
+  /import \{ scrollPageTo \} from '@\/lib\/lenis'/.test(sectionSource));
+ok('the settle refuses to fire near either end',
+  /if \(p <= SNAP_EDGE \|\| p >= 1 - SNAP_EDGE\) return;/.test(sectionSource));
+ok('a touch, a wheel tick or a key hands control back',
+  /addEventListener\('touchstart', release/.test(sectionSource)
+  && /addEventListener\('wheel', release/.test(sectionSource)
+  && /addEventListener\('keydown', release/.test(sectionSource));
+
+// 4. THE SCREENSHOT SCALES, IT DOES NOT GET CUT. A percentage max-height
+//    here is indeterminate and CSS throws it away — which is exactly how
+//    the chat screenshots lost their last two bubbles at 375. The bound has
+//    to be the pixel figure the component measures and publishes.
+ok('the screenshot has a resolvable max-height',
+  /\.reviews-shot \{[\s\S]{0,260}max-height: calc\(var\(--reviews-track-h/.test(cssSource));
+ok('the component publishes the track height to CSS',
+  /'--reviews-track-h': `\$\{metrics\.track\}px`/.test(sectionSource));
+ok('no percentage max-height survives on the screenshot',
+  !/\.reviews-shot \{[\s\S]{0,260}max-height: 100%/.test(cssSource));
+
+// The long post gets an explicit way out rather than being quietly cut.
+ok('a clipped Google post offers "Read more"', /Read more/.test(sectionSource));
+ok('whether it is clipped is MEASURED, not guessed from a length',
+  /scrollHeight > el\.clientHeight \+ 2/.test(sectionSource));
+const lightboxSource = readFileSync(
+  path.join(ROOT, 'components', 'reviews', 'ReviewLightbox.jsx'), 'utf8');
+ok('the lightbox can render a Google review as text',
+  /isGoogleReview\(review\) \?/.test(lightboxSource));
+ok('and announces it as a Google review',
+  /Google review from \$\{name\}/.test(lightboxSource));
+
 // Pinning is refused outright under reduced motion — the brief's rule, and
 // the one behaviour here that a visitor may have explicitly asked for.
 ok('pinning is gated on prefers-reduced-motion',

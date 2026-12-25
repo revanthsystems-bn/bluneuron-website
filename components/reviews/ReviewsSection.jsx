@@ -5,6 +5,7 @@ import Reveal from '@/components/Reveal';
 import GoogleRatingBadge, { Stars } from '@/components/GoogleRatingBadge';
 import ReviewLightbox from '@/components/reviews/ReviewLightbox';
 import { trackGaEvent } from '@/lib/googleAnalytics';
+import { scrollPageTo } from '@/lib/lenis';
 import { REVIEWS_ANCHOR } from '@/lib/routes';
 import { GOOGLE_RATING } from '@/lib/site-config';
 import {
@@ -137,18 +138,39 @@ const MASTHEAD_PX = 64;
 /**
  * How much vertical scroll each card after the first is worth, in screens.
  *
- * THE BUDGET WAS "about one screen per card, and no more than eight cards",
- * and this is deliberately under it: eight cards at 0.8 is 5.6 screens of
- * runway plus the one the stage occupies. At 1.0 the same wall takes 8, and
- * a visitor who is not interested has to flick through all of it to reach
- * the rest of the page — which is the failure mode of every pinned section
- * anyone has ever complained about.
+ * HALF A SCREEN EACH, AND THE WHOLE SECTION IS `n * 0.5` SCREENS TALL —
+ * four for the current eight cards. That is the budget, and the arithmetic
+ * below is written so the two halves of it agree: the runway (the part that
+ * is scrolled while the stage is pinned) is `n * 0.5 - 1` screens, and the
+ * stage itself is the remaining one.
+ *
+ * It started at 0.8 per card, which made the same wall 6.6 screens. Nobody
+ * who is not reading every review wants to flick through that to reach the
+ * rest of the page, and a pinned section that outstays its welcome is the
+ * failure mode people actually complain about. At 0.5 a card is a short,
+ * deliberate flick and the snap below lands it.
  *
  * It is a ratio rather than a pixel figure so it scales with the device: the
  * gesture that advances one card is about the same flick on a 568px screen
  * as on an 844px one.
  */
-const SCREENS_PER_CARD = 0.8;
+const SCREENS_PER_CARD = 0.5;
+
+/**
+ * How close to an end of the runway the section stops snapping, as a
+ * fraction of it.
+ *
+ * WITHOUT THIS THE SECTION IS A TRAP. The snap pulls to the nearest card
+ * whenever scrolling stops, so at the very top it would pull back DOWN into
+ * the section every time somebody tried to scroll up out of it, and at the
+ * very bottom it would pull back UP. A visitor would have to out-run the
+ * animation to leave. Inside the last 2% at either end the snap simply does
+ * not fire and the page behaves like a page.
+ */
+const SNAP_EDGE = 0.02;
+
+/** Settle time after the last scroll event before the snap fires. */
+const SNAP_DELAY_MS = 150;
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
@@ -218,7 +240,7 @@ function WhatsAppCard({ review, onOpen }) {
         </picture>
       </button>
 
-      <div className="shrink-0 px-5 py-4">
+      <div className="reviews-shot-caption shrink-0 px-5 py-4">
         <p className="text-[15px] font-semibold text-white">{name}</p>
         {meta.length > 0 && (
           <p className="mt-1 text-[13px] leading-relaxed" style={{ color: '#8d939c' }}>
@@ -244,7 +266,7 @@ function WhatsAppCard({ review, onOpen }) {
  * takes a sceptic to the primary source rather than to a bigger copy of our
  * screenshot of it.
  */
-function GoogleCard({ review, onTrack }) {
+function GoogleCard({ review, onTrack, clipped, onReadMore }) {
   const month = formatReviewMonth(review.month);
 
   return (
@@ -283,7 +305,10 @@ function GoogleCard({ review, onTrack }) {
         mid-sentence under a line that promises the words are "shown exactly
         as posted" is the one failure this whole section cannot survive.
       */}
-      <div className="reviews-google-body flex flex-col gap-3 px-5 pb-1 pt-5 lg:sr-only">
+      <div
+        data-google-body={review.id}
+        className="reviews-google-body flex flex-col gap-3 px-5 pb-1 pt-5 lg:sr-only"
+      >
         <div className="flex items-center gap-3">
           {/* The initial, generated — see `reviewInitial`. The NAME beside it
               is drawn exactly as posted, lower-case initial and all. */}
@@ -323,6 +348,39 @@ function GoogleCard({ review, onTrack }) {
             280px phone card. */}
         <p className="text-[15px] leading-[1.55] text-[#202124]">{review.text}</p>
       </div>
+
+      {/*
+        "Read more" — ONLY WHEN THE POST GENUINELY DOES NOT FIT, which in
+        practice is Vidyaraman's 380 characters on the shorter screens.
+        Whether it fits is measured, not guessed from a character count:
+        the card's width, the viewport's height and the font all decide it,
+        and the same review that needs this at 360x640 does not at 390x844.
+
+        IT OPENS THE LIGHTBOX rather than expanding in place. Expanding
+        inside a card that is already the height of a pinned viewport can
+        only produce another scrollable box, and scrolling inside the card
+        competes with the scroll that is driving the whole section. The
+        lightbox locks the page, so reading a long review is reading,
+        not a negotiation with the carousel.
+
+        The body still scrolls underneath this, and the scroll shadow still
+        marks it — a reader who flicks the text instead of pressing the
+        button gets the same words. This is the signposted route, not the
+        only one.
+      */}
+      {clipped && (
+        <button
+          type="button"
+          onClick={() => onReadMore(review)}
+          className="flex min-h-11 shrink-0 items-center px-5 text-left text-[13px] font-semibold text-[#1a73e8] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1a73e8] lg:hidden"
+        >
+          Read more
+          <span className="sr-only">{` of ${review.name}'s review`}</span>
+          <span aria-hidden="true" className="ml-1">
+            ↓
+          </span>
+        </button>
+      )}
 
       <div className="mt-auto flex shrink-0 items-center justify-between gap-3 border-t border-black/[0.07] px-5 py-3">
         <p className="text-[12px] text-[#5f6368]">
@@ -375,17 +433,39 @@ export default function ReviewsSection() {
    */
   const shots = useMemo(() => reviews.filter((r) => !isGoogleReview(r)), [reviews]);
 
-  const [openIndex, setOpenIndex] = useState(null);
+  /*
+   * THE LIGHTBOX CARRIES ITS OWN LIST, not just an index into `reviews`.
+   *
+   * Two different things open it and they are browsing two different sets:
+   *
+   *   a WhatsApp card  opens the three SCREENSHOTS, and arrowing through
+   *                    them is the behaviour that shipped. It is also the
+   *                    only way the lightbox can be reached on a laptop,
+   *                    which is why the list stays exactly three there —
+   *                    this change was not supposed to touch the laptop.
+   *
+   *   "Read more"      opens ONE Google review as text, on a phone, when
+   *                    the post is longer than the card can hold. There is
+   *                    nothing to arrow to: the other seven are a swipe
+   *                    away on the page behind, and prev/next across a
+   *                    mixed set would have the reader paging between a
+   *                    screenshot and a block of text with no way to tell
+   *                    which was coming.
+   *
+   * So `box` is `{ list, index }` and `null` when closed.
+   */
+  const [box, setBox] = useState(null);
   const trackRef = useRef(null);
   const stripRef = useRef(null);
   const stageRef = useRef(null);
   const runwayRef = useRef(null);
 
-  const openReview = useCallback(
+  /** A WhatsApp screenshot, inside the set of screenshots. */
+  const openShot = useCallback(
     (review) => {
-      const i = shots.findIndex((r) => r.id === review.id);
-      if (i < 0) return;
-      setOpenIndex(i);
+      const index = shots.findIndex((r) => r.id === review.id);
+      if (index < 0) return;
+      setBox({ list: shots, index });
       // The id and nothing else. No name, no city, no message text — see the
       // note on trackGaEvent in lib/googleAnalytics.js.
       trackGaEvent('review_open', { review_id: review.id });
@@ -393,14 +473,20 @@ export default function ReviewsSection() {
     [shots]
   );
 
-  const close = useCallback(() => setOpenIndex(null), []);
+  /** One Google review, as text, on its own. */
+  const openText = useCallback((review) => {
+    setBox({ list: [review], index: 0 });
+    trackGaEvent('review_open', { review_id: review.id });
+  }, []);
+
+  const close = useCallback(() => setBox(null), []);
   const prev = useCallback(
-    () => setOpenIndex((i) => (i === null ? null : (i - 1 + shots.length) % shots.length)),
-    [shots.length]
+    () => setBox((b) => (b ? { ...b, index: (b.index - 1 + b.list.length) % b.list.length } : b)),
+    []
   );
   const next = useCallback(
-    () => setOpenIndex((i) => (i === null ? null : (i + 1) % shots.length)),
-    [shots.length]
+    () => setBox((b) => (b ? { ...b, index: (b.index + 1) % b.list.length } : b)),
+    []
   );
 
   /* ----------------------------------------------------------------- *
@@ -443,12 +529,12 @@ export default function ReviewsSection() {
    * stylesheet. `scrollWidth - clientWidth` is the same number the browser
    * would have scrolled to, and it is correct the moment layout settles.
    */
-  const [metrics, setMetrics] = useState({ travel: 0, runway: 0, stage: 0 });
+  const [metrics, setMetrics] = useState({ travel: 0, runway: 0, stage: 0, track: 0 });
   const { travel, runway } = metrics;
 
   useEffect(() => {
     if (!pinned) {
-      setMetrics({ travel: 0, runway: 0, stage: 0 });
+      setMetrics({ travel: 0, runway: 0, stage: 0, track: 0 });
       return undefined;
     }
 
@@ -467,7 +553,34 @@ export default function ReviewsSection() {
          * so its `offsetWidth` IS the full row, padding included.
          */
         travel: Math.max(0, strip.offsetWidth - track.clientWidth),
-        runway: Math.max(0, (reviews.length - 1) * SCREENS_PER_CARD * stage.clientHeight),
+        /*
+         * THE TRACK'S HEIGHT, PUBLISHED TO CSS AS A PIXEL VALUE, and it is
+         * the only way the screenshots can be made to SCALE rather than be
+         * CLIPPED when the stage runs short.
+         *
+         * A `max-height: 100%` on the image resolves against the button,
+         * whose height is `auto` inside a card that is itself only
+         * `max-height`-constrained — an indeterminate percentage, which CSS
+         * throws away. The image therefore rendered at its full fitted
+         * width and the flexbox simply cut the bottom off it, which is
+         * exactly what a 375px phone was showing: a chat screenshot with
+         * its last two bubbles sliced away and no indication that anything
+         * was missing.
+         *
+         * A pixel figure resolves. The image gets `max-height:
+         * calc(var(--reviews-track-h) - 5rem)` — the track, less an
+         * allowance for the caption under it — and with `width: auto` the
+         * browser scales it to fit, keeping the ratio.
+         */
+        track: track.clientHeight,
+        /* `n * 0.5 - 1` screens of runway, so that the runway PLUS the one
+           screen the stage occupies is `n * 0.5` — four screens for eight
+           cards. Clamped at zero so a two-card wall does not ask for a
+           negative runway; it simply stops pinning. */
+        runway: Math.max(
+          0,
+          (reviews.length * SCREENS_PER_CARD - 1) * stage.clientHeight
+        ),
         stage: stage.clientHeight,
       };
 
@@ -476,7 +589,8 @@ export default function ReviewsSection() {
       // which fires the observer again — the loop the browser warns about as
       // "ResizeObserver loop completed with undelivered notifications".
       setMetrics((prev) =>
-        prev.travel === next.travel && prev.runway === next.runway && prev.stage === next.stage
+        prev.travel === next.travel && prev.runway === next.runway
+        && prev.stage === next.stage && prev.track === next.track
           ? prev
           : next
       );
@@ -538,6 +652,133 @@ export default function ReviewsSection() {
       if (frame) cancelAnimationFrame(frame);
     };
   }, [pinned, runway]);
+
+  /*
+   * SETTLE ON A CARD WHEN THE SCROLLING STOPS.
+   * -----------------------------------------------------------------
+   * A pinned track driven straight off the scroll position comes to rest
+   * wherever the finger left it, which half the time is two half-cards. The
+   * progress-to-travel mapping is built so that every card is exactly
+   * centred at `k / (n - 1)` (see the strip's padding in app/globals.css),
+   * so settling is just: round the progress to the nearest of those, and
+   * scroll the page the difference.
+   *
+   * IT MOVES THE PAGE, NOT THE TRACK. Same rule as the swipe handler — the
+   * page's scroll position is the only thing that decides where the cards
+   * are, so nudging the track directly would immediately be overwritten by
+   * the next scroll frame.
+   *
+   * REDUCED MOTION NEVER GETS HERE. `pinned` is already false under that
+   * preference, so there is no pinned track to settle and no animation to
+   * suppress — the fallback is a native snap-scroll row, where the browser
+   * does the same job without JavaScript. The one other place motion could
+   * leak in is the scroll itself, and `scrollPageTo` hands that to Lenis
+   * (which refuses to mount under the preference) and otherwise falls back
+   * to `behavior: 'smooth'`, which app/globals.css overrides to `auto` for
+   * exactly these visitors.
+   *
+   * THE USER ALWAYS WINS. `settling` suppresses the handler's own scroll
+   * events so the animation does not re-arm itself, and a touch, a wheel
+   * tick or a key press clears it immediately — so an interrupted snap
+   * hands control straight back rather than fighting for the remaining
+   * 200ms.
+   */
+  /*
+   * WHICH GOOGLE POSTS DO NOT FIT THEIR CARD.
+   *
+   * Measured rather than assumed from a character count, because whether a
+   * review fits depends on the card's width, the viewport's height and the
+   * font that actually loaded — the same 380-character post needs "Read
+   * more" at 360x640 and does not at 390x844.
+   *
+   * MEASURED TWICE ON PURPOSE. Once immediately, and once 400ms later:
+   * the first pass can run before the webfont swaps in, and a metric
+   * change of a few pixels per line is exactly what moves a borderline
+   * card across the threshold. The ResizeObserver then keeps it right
+   * through a rotation or a URL-bar collapse.
+   *
+   * It cannot oscillate. Showing the button makes a clipped card MORE
+   * clipped, never less, so the state it settles into is the state it
+   * started from.
+   */
+  const [clipped, setClipped] = useState({});
+
+  useEffect(() => {
+    if (!pinned) {
+      setClipped((prev) => (Object.keys(prev).length ? {} : prev));
+      return undefined;
+    }
+
+    const measure = () => {
+      const nodes = trackRef.current?.querySelectorAll('[data-google-body]') || [];
+      const next = {};
+      for (const el of nodes) next[el.dataset.googleBody] = el.scrollHeight > el.clientHeight + 2;
+
+      setClipped((prev) => {
+        const keys = Object.keys(next);
+        const same = keys.length === Object.keys(prev).length
+          && keys.every((k) => prev[k] === next[k]);
+        return same ? prev : next;
+      });
+    };
+
+    measure();
+    const late = window.setTimeout(measure, 400);
+    const observer = new ResizeObserver(measure);
+    if (trackRef.current) observer.observe(trackRef.current);
+    return () => {
+      window.clearTimeout(late);
+      observer.disconnect();
+    };
+  }, [pinned, reviews]);
+
+  const settling = useRef(false);
+
+  useEffect(() => {
+    if (!pinned || runway <= 0 || reviews.length < 2) return undefined;
+
+    const steps = reviews.length - 1;
+    let timer = 0;
+
+    const settle = () => {
+      const el = runwayRef.current;
+      if (!el) return;
+
+      const p = (MASTHEAD_PX - el.getBoundingClientRect().top) / runway;
+      // Near either end, leave the page alone — see SNAP_EDGE.
+      if (p <= SNAP_EDGE || p >= 1 - SNAP_EDGE) return;
+
+      const delta = (Math.round(p * steps) / steps - p) * runway;
+      // Already centred. 2px of tolerance, so a rounding difference does
+      // not start an animation nobody can see.
+      if (Math.abs(delta) < 2) return;
+
+      settling.current = true;
+      scrollPageTo(window.scrollY + delta);
+      window.setTimeout(() => { settling.current = false; }, 700);
+    };
+
+    const onScroll = () => {
+      if (settling.current) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(settle, SNAP_DELAY_MS);
+    };
+
+    const release = () => { settling.current = false; };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('touchstart', release, { passive: true });
+    window.addEventListener('wheel', release, { passive: true });
+    window.addEventListener('keydown', release);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('touchstart', release);
+      window.removeEventListener('wheel', release);
+      window.removeEventListener('keydown', release);
+      window.clearTimeout(timer);
+      settling.current = false;
+    };
+  }, [pinned, runway, reviews.length]);
 
   /*
    * TOUCH SWIPE, TRANSLATED INTO PAGE SCROLL.
@@ -693,78 +934,37 @@ export default function ReviewsSection() {
       id={REVIEWS_ANCHOR}
       className="relative scroll-mt-20 border-b border-border-subtle bg-black-soft pb-16 pt-20 min-[700px]:pt-24"
     >
-      <div className="mx-auto w-full max-w-container-xl">
-        <Reveal className="mx-auto max-w-[820px] px-6 text-center md:px-10 lg:px-16">
-          <p
-            className="text-xs font-bold uppercase tracking-[0.24em]"
-            style={{ color: '#5b9dff' }}
-          >
-            What people say
-          </p>
-
-          {/* An H2, like every other section heading on this page. The page's
-              one H1 is the hero's, and the name lines on the cards below are
-              not headings at all — they are captions, and marking them up as
-              H3s would put eight people's names into the document outline. */}
-          <h2
-            className="mt-5 font-bold text-white"
-            style={{
-              fontSize: 'clamp(2.25rem, 4.5vw, 3.75rem)',
-              letterSpacing: '-0.035em',
-              lineHeight: 1.06,
-            }}
-          >
-            Loved in real living rooms.
-          </h2>
-
-          <p
-            className="mx-auto mt-6 max-w-[680px] text-[18px] leading-relaxed"
-            style={{ color: '#9aa0a9' }}
-          >
-            Real messages from IRIZ owners, and Google reviews from people who saw IRIZ at
-            our demo.
-          </p>
-
-          {/* The pill carries the score, the link carries the count — see
-              `showCount` on GoogleRatingBadge. Both go to the same profile,
-              because a visitor who wants to check the number and one who
-              wants to read the rest are after the same page. */}
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-            <GoogleRatingBadge placement="reviews" showCount={false} />
-            <a
-              href={GOOGLE_RATING.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackGaEvent('google_rating_click', { placement: 'reviews_all' })}
-              className="inline-flex min-h-11 items-center text-[14px] font-semibold text-white underline-offset-4 transition-colors hover:text-white/70 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft"
-            >
-              {/* "43 reviews", not `googleReviewCountLabel()`'s "43 Google
-                  reviews" — the sentence already ends "on Google", and
-                  "See all 43 Google reviews on Google" says it twice. The
-                  count still comes from the config; only the noun is
-                  local. */}
-              {`See all ${GOOGLE_RATING.count} reviews on Google`}
-              <span className="sr-only"> (opens in a new tab)</span>
-              <span aria-hidden="true" className="ml-1.5">
-                →
-              </span>
-            </a>
-          </div>
-        </Reveal>
-      </div>
-
       {/*
-        THE RUNWAY. Full-bleed, and OUTSIDE the `max-w-container-xl` wrapper
-        above — the pinned stage is `position: sticky` and must be able to
-        use the whole width, and more importantly it must not sit inside
-        anything that establishes a containing block for it.
+        THE RUNWAY. Full-bleed, and outside any `max-w-container-xl` wrapper
+        — the pinned stage is `position: sticky` and must be able to use the
+        whole width, and more importantly it must not sit inside anything
+        that establishes a containing block for it.
 
         NOT INSIDE A `Reveal`, and that is load-bearing rather than tidy:
         Reveal animates `transform`, and a transformed ancestor makes a
         descendant's `position: fixed` resolve against it — the same reason
         the lightbox is mounted at the end of the section. Sticky survives a
         transformed ancestor but the lightbox opened from these cards does
-        not, and the two must not be nested.
+        not, and the two must not be nested. (A Reveal INSIDE the stage is
+        fine, and the header below is one: a transformed descendant does
+        not disturb its ancestor's stickiness.)
+
+        THE HEADER IS INSIDE THE STAGE, which is the whole of this change.
+        It used to sit above the runway and scroll away the moment the cards
+        started moving, so for the entire pinned sequence a phone showed
+        eight cards sliding past with nothing naming them — no eyebrow, no
+        heading, no rating. The stage is what sticks, so anything that must
+        stay on screen while the cards slide has to be in it.
+
+        THE LAPTOP IS UNAFFECTED BY THE MOVE, and that was the constraint.
+        At 1024px and up `.reviews-stage` is `max-width: 1440px;
+        margin-inline: auto`, which is the same box the header's old
+        `max-w-container-xl` wrapper gave it — the Reveal inside still
+        resolves its own `max-w-[820px] mx-auto` against 1440 and lands on
+        the same pixel. What moved is the 48/56px gap that used to be the
+        runway's `mt-12 md:mt-14`: it is now `margin-top` on the track, so
+        the laptop keeps 56px between the heading and the wall while the
+        phone gets 20px and no dead band above the cards.
 
         `data-pinned` IS THE WHOLE SWITCH. Absent, everything below is the
         snapping swipe row that server-renders; present, app/globals.css
@@ -773,7 +973,7 @@ export default function ReviewsSection() {
       */}
       <div
         ref={runwayRef}
-        className="reviews-runway mt-12 md:mt-14"
+        className="reviews-runway"
         data-pinned={pinned ? 'true' : undefined}
         /* THE RUNWAY'S HEIGHT IS THE STAGE PLUS THE TRAVEL. The stage is
            sticky inside it, so it pins for exactly `runway` pixels of
@@ -784,6 +984,86 @@ export default function ReviewsSection() {
         }
       >
         <div ref={stageRef} className="reviews-stage">
+          {/*
+            THE HEADER THAT STAYS. Pinned with the track, so the eyebrow, the
+            heading and the rating pill are on screen for the whole sequence.
+            `.reviews-head` is `flex-shrink: 0` in the pinned layout — it
+            must keep its height and let the TRACK take the squeeze, or a
+            short screen would compress the heading instead of the cards.
+          */}
+          <div className="reviews-head">
+            <Reveal className="mx-auto max-w-[820px] px-6 text-center md:px-10 lg:px-16">
+              <p
+                className="reviews-eyebrow text-xs font-bold uppercase tracking-[0.24em]"
+                style={{ color: '#5b9dff' }}
+              >
+                What people say
+              </p>
+
+              {/* An H2, like every other section heading on this page. The
+                  page's one H1 is the hero's, and the name lines on the
+                  cards below are not headings at all — they are captions,
+                  and marking them up as H3s would put eight people's names
+                  into the document outline.
+
+                  THE SIZE MOVED OUT OF A STYLE PROP AND INTO `.reviews-
+                  heading` so the pinned phone layout can step it down. At
+                  the shipped clamp it is 36px and wraps to two lines on a
+                  phone, which is 78px of a sticky header that has to leave
+                  room for a card underneath it. The pinned size is about
+                  20-22px, chosen so "Loved in real living rooms." is ONE
+                  line from 320px up. The laptop clamp is untouched. */}
+              <h2 className="reviews-heading font-bold text-white">
+                Loved in real living rooms.
+              </h2>
+
+              {/* HIDDEN IN THE PINNED PHONE HEADER, AND THAT IS A REAL COST
+                  rather than a tidy-up. Three lines at 18px is ~86px, and
+                  on a 640px screen that is a third of what is left for a
+                  card once the masthead, the heading, the counter and the
+                  price bar are taken out — the sentence would be bought
+                  with the thing it introduces.
+
+                  It is NOT removed: it is in the server HTML, it is read on
+                  every laptop, and it is read on a phone in the un-pinned
+                  state (reduced motion, or no JavaScript), where the header
+                  is not competing with a viewport-height card. */}
+              <p className="reviews-sub mx-auto max-w-[680px] text-[18px] leading-relaxed"
+                style={{ color: '#9aa0a9' }}
+              >
+                Real messages from IRIZ owners, and Google reviews from people who saw IRIZ
+                at our demo.
+              </p>
+
+              {/* The pill carries the score, the link carries the count —
+                  see `showCount` on GoogleRatingBadge. Both go to the same
+                  profile, because a visitor who wants to check the number
+                  and one who wants to read the rest are after the same
+                  page. */}
+              <div className="reviews-rating-row flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+                <GoogleRatingBadge placement="reviews" showCount={false} />
+                <a
+                  href={GOOGLE_RATING.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackGaEvent('google_rating_click', { placement: 'reviews_all' })}
+                  className="reviews-see-all inline-flex min-h-11 items-center text-[14px] font-semibold text-white underline-offset-4 transition-colors hover:text-white/70 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft"
+                >
+                  {/* "43 reviews", not `googleReviewCountLabel()`'s "43
+                      Google reviews" — the sentence already ends "on
+                      Google", and "See all 43 Google reviews on Google"
+                      says it twice. The count still comes from the config;
+                      only the noun is local. */}
+                  {`See all ${GOOGLE_RATING.count} reviews on Google`}
+                  <span className="sr-only"> (opens in a new tab)</span>
+                  <span aria-hidden="true" className="ml-1.5">
+                    →
+                  </span>
+                </a>
+              </div>
+            </Reveal>
+          </div>
+
           {/*
             TWO ELEMENTS, AND THE SPLIT IS LOAD-BEARING — NOT A WRAPPER DIV.
 
@@ -815,7 +1095,16 @@ export default function ReviewsSection() {
             <div
               ref={stripRef}
               className="reviews-strip"
-              style={pinned ? { transform: `translate3d(${-offset}px, 0, 0)` } : undefined}
+              style={
+                pinned
+                  ? {
+                    transform: `translate3d(${-offset}px, 0, 0)`,
+                    // See the note on `track` in the measurement above: this
+                    // is what gives the screenshots a resolvable max-height.
+                    '--reviews-track-h': `${metrics.track}px`,
+                  }
+                  : undefined
+              }
             >
               {reviews.map((review, i) => (
                 <div
@@ -826,9 +1115,14 @@ export default function ReviewsSection() {
                   aria-label={`${i + 1} of ${reviews.length}`}
                 >
                   {isGoogleReview(review) ? (
-                    <GoogleCard review={review} onTrack={onGoogleLinkClick} />
+                    <GoogleCard
+                      review={review}
+                      onTrack={onGoogleLinkClick}
+                      clipped={Boolean(clipped[review.id])}
+                      onReadMore={openText}
+                    />
                   ) : (
-                    <WhatsAppCard review={review} onOpen={openReview} />
+                    <WhatsAppCard review={review} onOpen={openShot} />
                   )}
                 </div>
               ))}
@@ -959,8 +1253,8 @@ export default function ReviewsSection() {
           transformed ancestor would make its `position: fixed` scrim resolve
           against that ancestor instead of the viewport. */}
       <ReviewLightbox
-        reviews={shots}
-        index={openIndex}
+        reviews={box?.list || []}
+        index={box ? box.index : null}
         onClose={close}
         onPrev={prev}
         onNext={next}
