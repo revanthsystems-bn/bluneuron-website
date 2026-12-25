@@ -8,6 +8,7 @@ import ComparisonTable from '@/components/ComparisonTable';
 import WhyIriz from '@/components/WhyIriz';
 import Hero from '@/components/Hero';
 import Newsletter from '@/components/Newsletter';
+import ReviewsSection from '@/components/reviews/ReviewsSection';
 import BuySection from '@/components/BuySection';
 import Footer from '@/components/Footer';
 import StickyBuyBar from '@/components/StickyBuyBar';
@@ -132,6 +133,13 @@ export default function Home() {
             deciding — and for a crawler, which cannot read the photography
             the rest of the page argues with. See components/WhyIriz. */}
         <WhyIriz />
+        {/* The only section on this page where somebody other than us
+            describes the product, and it is directly above the ask for
+            exactly that reason. It renders NOTHING — no heading, no frame —
+            until a review has `consent: true` in lib/reviews.js, so until
+            then WhyIriz still butts straight onto #buy and this line is the
+            only trace of it. See components/reviews/ReviewsSection. */}
+        <ReviewsSection />
         {/* The closing section is EITHER the marketplace buy card or the
             launch-list signup — never both, and never neither. They share the
             `#buy` id (BUY_ANCHOR in lib/routes.js), which is what the masthead

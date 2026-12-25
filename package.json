@@ -23,6 +23,7 @@
     "test:codegs": "node scripts/test-codegs.mjs",
     "test:invoice": "node scripts/test-invoice-no.mjs",
     "test:offer": "node scripts/test-offer.mjs",
+    "test:reviews": "node scripts/test-reviews.mjs",
     "test:serial": "node scripts/test-warranty-serial.mjs",
     "test:throw": "node scripts/test-throw-spec.mjs",
     "test:club": "node scripts/test-club-flow.mjs",

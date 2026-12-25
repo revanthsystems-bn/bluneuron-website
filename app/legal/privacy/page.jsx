@@ -108,8 +108,15 @@ const CONTACT_EMAIL = SUPPORT.email;
  * care about a Google advertising cookie should not have to infer the
  * capability from its absence. If any of those three flags is ever turned on,
  * THAT BULLET IS WRONG and this page has to change in the same commit.
+ *
+ * 25 DECEMBER 2026: THE CUSTOMER MESSAGES on the homepage, disclosed in
+ * "Your choices" — that they are published with the customer's permission
+ * and come down on request. The date moves with the wording and must keep
+ * doing so: "Changes" below tells the reader this line is how they know
+ * which version they are reading, so a policy that gains a disclosure
+ * without moving it has quietly rewritten itself.
  */
-const PRIVACY_LAST_UPDATED = '31 October 2026';
+const PRIVACY_LAST_UPDATED = '25 December 2026';
 
 /**
  * The contents list, and the only place section headings are written.
@@ -642,6 +649,15 @@ export default function PrivacyPage() {
                 any time by emailing <Mail />. Deleting a warranty registration is your decision to
                 make and your record to lose — we cannot assess a later claim from a record that is
                 gone, so we will say so before acting on the request.
+              </p>
+              {/* The customer messages on the homepage — see lib/reviews.js,
+                  where `consent` is a required field and nothing without it
+                  renders. This says the same thing to the person whose
+                  message it is, in the section they would look in to get it
+                  taken down. */}
+              <p className="mt-4">
+                The customer messages shown on this site are published with that customer’s
+                permission, and we will remove one on request — email <Mail /> and it comes down.
               </p>
               {ACCOUNTS_ENABLED && (
                 <>
