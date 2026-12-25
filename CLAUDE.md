@@ -9,34 +9,131 @@ on Vercel — several do, they describe how it used to be, and they are being
 corrected section by section rather than all at once.
 
 **`cloudflare` IS THE RELEASE BRANCH BY CONVENTION, NOT BY MECHANISM, AND
-IT IS NOT ALWAYS WHAT IS LIVE.** Three of the last several deploys were
+IT IS NOT ALWAYS WHAT IS LIVE.** Four of the last several deploys were
 built from a feature branch instead, this one included. All three branches were
 brought level afterwards and currently match the live code — see the branch
 note further down for exactly how far that goes — but nothing enforces it.
 `npx wrangler deployments list` is the ONLY authority on what is actually
 out there; a branch name is a guess.
 
-**What is live right now: CUSTOMER REVIEWS ON THE HOMEPAGE, ON TOP OF THE
-CHRISTMAS & NEW YEAR OFFER.** Worker version
-`cb45ff1f-d516-4487-8f52-022dc4570c6f`, deployed 25 December 2026 from the
-`reviews` branch (`npx wrangler deployments list` is the authority). It
-carries everything `0d3b04c2` did — the offer below is unchanged and still
-ends by itself on 31 December — plus one feature:
+**What is live right now: THE REVIEW WALL DIRECTLY UNDER THE HERO, WITH
+FIVE GOOGLE REVIEWS AND A RATING BADGE, ON TOP OF THE CHRISTMAS & NEW YEAR
+OFFER.** Worker version `337533e1-6284-40b2-9a74-6561575d0ed5`, deployed
+26 December 2026 from the `reviews-top` branch (`npx wrangler deployments
+list` is the authority). It carries everything `cb45ff1f` did — the offer
+below is unchanged and still ends by itself on 31 December — and changes
+the reviews section in four ways:
 
-- **THREE REAL CUSTOMER MESSAGES, BETWEEN `#why-iriz` AND `#buy`, AND THE
-  WHOLE SECTION IS GATED ON CONSENT.** `lib/reviews.js` holds the messages
-  and every rule about them; `components/reviews/ReviewsSection` draws them.
-  Each review carries a REQUIRED `consent` boolean, `publishedReviews()` is
-  the only way a component may reach the list, and the section returns
-  `null` when that list is empty — no eyebrow, no heading, no frame, so
-  `#why-iriz` butts straight onto `#buy` exactly as it did before.
+- **THE SECTION MOVED FROM LAST-BEFORE-THE-ASK TO FIRST-AFTER-THE-HERO.**
+  It sat roughly nine screens down, past Highlights, the throw dial, the
+  spec table, the showcase, the comparison and the long-form read. Most of
+  this site's traffic is a phone arriving from an ad, so the one section
+  not written by us was the one most often never reached. The order of the
+  argument is now: here is the product, here are eight people who are not
+  us saying it is good, and only then our own case for it.
+
+- **FIVE GOOGLE REVIEWS JOIN THE THREE WHATSAPP MESSAGES, INTERLEAVED.**
+  `lib/reviews.js` now carries a `type`, and THE TWO KINDS ARE DELIBERATELY
+  NOT SYMMETRIC. A WhatsApp message is private and stays gated on a
+  required, revocable `consent` boolean. A Google review is a PUBLIC post
+  its author already published under their own name, so it carries NO
+  `consent` key at all — not `true`, which would read as though somebody
+  had been asked. `scripts/test-reviews.mjs` asserts the asymmetry from
+  both sides: a Google entry that acquires a `consent` key fails, and so
+  does a WhatsApp one that loses it.
+
+  **THE `text` FIELD IS A QUOTATION. DO NOT EDIT IT.** Not the doubled full
+  stop in vigneshwari's, not the missing apostrophe in vidyaraman's, not
+  the mid-sentence capitals in saravanan's. The footer line promises the
+  words are "shown exactly as posted" and anyone can open the profile and
+  check in four seconds. The test holds its own independent copy of all
+  five strings and fails on any difference; if it fails after an edit
+  there, the edit is what is wrong.
+
+- **A GOOGLE RATING BADGE IN THE HERO** — "G 4.9 ★★★★★ 43 Google reviews"
+  — under the stats on a laptop and last in the phone column. It is
+  `order-8`, BELOW the buy button and the links row, so it cannot cost
+  either of them a pixel of the fold: measured at 320/360/375/390 after
+  the deploy, the button and the links row land on the same pixel they did
+  under `cb45ff1f`. See the GOOGLE_RATING note below — that number is
+  hand-maintained.
+
+- **ON A PHONE THE WALL IS A PINNED HORIZONTAL SCROLL.** The section sticks
+  under the masthead and vertical scrolling slides the cards sideways, with
+  the eyebrow, heading and rating pill pinned above them and a counter and
+  progress bar below. Four screens for eight cards; scrolling settles on
+  the nearest card. From 1024px it is an ordinary three-column CSS masonry
+  with no pinning and nothing hijacked. Under `prefers-reduced-motion` the
+  pinning is refused outright and the fallback is a native snap-scroll row
+  with dots — which is ALSO the server-rendered and no-JavaScript state,
+  built as the base rather than as a branch so none of the three is an
+  afterthought.
+
+  Google cards show the CAPTURE on a laptop and the post as REAL TEXT on a
+  phone, because the captures are 606px of ~13px Roboto and that is about
+  6px type in a 280px card. The words are in the DOM exactly once: the
+  capture is `alt=""` + `aria-hidden` and the text block is `lg:sr-only`.
+
+**`GOOGLE_RATING` IS A SNAPSHOT OF SOMEBODY ELSE'S LIVE NUMBER, AND NOTHING
+UPDATES IT BUT A PERSON.** `lib/site-config.js` holds `rating: 4.9`,
+`count: 43`, `asOf: '2026-12-25'`. Every route is prerendered and never
+revalidated, so what is written there is what a visitor reads in February —
+the page cannot discover that the count has moved and nothing will tell us
+it has. **When Google's numbers change, edit those three fields by hand and
+redeploy**, moving `asOf` to the day somebody actually looked. `asOf` is not
+rendered; it exists so the next person can tell a number checked last week
+from one that has been drifting since launch.
+
+Three surfaces quote it — the hero badge, the section's pill and the "See
+all 43 reviews on Google" link — and all three read it from that one
+object. No component may type the figures: `test:reviews` fails any of them
+containing `4.9`, `43` or `share.google` outside a comment.
+
+**STILL NO `Review` OR `AggregateRating` JSON-LD, AND THE VISIBLE STARS ARE
+NOT AN EXCEPTION TO THAT RULE.** Drawing a rating a named person gave on
+Google is reporting; marking it up is asking Google to treat our page as
+the authority for Google's own data, and self-serving testimonial markup is
+called out as spam in its structured-data guidance. The full argument is at
+GOOGLE_RATING in `lib/site-config.js`.
+
+Verified against the live domain after the deploy: all 19 routes fetched
+twice, **0 non-200 of 38**; `npm run test:reviews -- --rendered
+https://www.bluneuron.com` passing **407 checks**, `test:offer` 99,
+`test:amazon` 69; the hero badge present on phone and laptop with the right
+href, `rel="noopener noreferrer"` and a 44px target; the masonry three
+columns and eight cards at 1440 with all five captures drawn; the masthead
+"Reviews" tab landing on `/#reviews` with the section top at y=80 against a
+64px bar, from `/` and from `/specs`, phone and laptop; and the pinned wall
+driven end to end at 320/360/375/390/768 — header visible at every step,
+every card centred to within 1px, no page-level horizontal scroll, and the
+page continuing cleanly after the last card.
+
+**WHAT `cb45ff1f` CARRIED, AND WHICH THIS KEEPS**, is below. The consent
+machinery, the masthead tab and the `?reviews=all` override are unchanged
+in substance; the section they gate has moved and grown:
+
+- **THREE REAL CUSTOMER MESSAGES, GATED ON CONSENT.** (They sat between
+  `#why-iriz` and `#buy` when this was written; they are the first section
+  after the hero now, interleaved with the five Google reviews — see the
+  top of this file.) `lib/reviews.js` holds the messages and every rule
+  about them; `components/reviews/ReviewsSection` draws them. Each WhatsApp
+  review carries a REQUIRED `consent` boolean, `publishedReviews()` is the
+  only way a component may reach the list, and the section returns `null`
+  when that list is empty — no eyebrow, no heading, no frame, so the hero
+  would butt straight onto Highlights. **That empty branch is now
+  unreachable in practice**: the five Google reviews have no consent flag
+  to withdraw, so the frame can no longer outlive its contents. It is kept
+  for the rule it states, which is still about the WhatsApp three.
 
   **THAT IS NOT DECORATION. THESE ARE PRIVATE MESSAGES FROM NAMED PEOPLE.**
   Setting `consent: true` on a review is the act of publishing it. All three
   are `true` today because all three customers agreed; a fourth must not be
   added with `true` on the assumption that it will be fine. `verified` is a
   SEPARATE claim — it means we matched the sender to an order — and must
-  never be set because a message merely sounds genuine.
+  never be set because a message merely sounds genuine. It is a
+  WHATSAPP-ONLY field: a Google review is attributed by Google, and a
+  "verified buyer" tick we awarded ourselves on top of that would be a
+  claim about Google's data that we cannot support.
 
   **THE MASTHEAD "Reviews" TAB IS GATED ON THE SAME FACT**,
   `hasPublishedReviews()`, so the two cannot disagree. It is the only ANCHOR
@@ -75,10 +172,12 @@ ends by itself on 31 December — plus one feature:
   adds no CLS.
 
   **THE FOOTER LINE DOES NOT CLAIM OUR REPLIES ARE HIDDEN**, because in two
-  of the three screenshots they are plainly visible. It reads "Only phone
-  numbers and customer names are hidden." A redaction notice that the image
-  above it contradicts is the one sentence on the page a sceptic can check
-  in a second.
+  of the three screenshots they are plainly visible. A redaction notice that
+  the image above it contradicts is the one sentence on the page a sceptic
+  can check in a second. It now reads "WhatsApp messages shared with
+  permission; numbers and names hidden. Google reviews shown exactly as
+  posted." — and the second sentence is the harder promise of the two,
+  which is why `text` in `lib/reviews.js` carries a do-not-edit banner.
 
   Measured on the live domain after the deploy: the nav is ONE ROW with no
   overlap at 1024/1152/1280/1440 — including the six-item case a Club member
@@ -390,44 +489,59 @@ clean build with every route still prerendered.
 31 DECEMBER 2026:**
 
 ```bash
-npx wrangler rollback 0d3b04c2-dce8-41c2-9d09-08e0c82a84e6
+npx wrangler rollback cb45ff1f-d516-4487-8f52-022dc4570c6f
 ```
 
-That takes the reviews section and the masthead "Reviews" tab away and
-leaves everything else exactly as it is: the Christmas & New Year offer at
-₹14,999, the phone hero, the warranty forms, Amazon, the Ads tag. `0d3b04c2`
-is the version this one was built on top of, so nothing else moves.
+That puts the reviews section back where it was — last before `#buy`, three
+WhatsApp screenshots, no Google reviews, no hero rating badge — and leaves
+everything else exactly as it is: the Christmas & New Year offer at ₹14,999,
+the phone hero, the warranty forms, Amazon, the Ads tag. `cb45ff1f` is the
+version this one was built on top of, so nothing else moves.
 
-**THE RISK THIS DEPLOY CARRIES IS A PERSON, NOT A PRICE.** Three real
-customers' WhatsApp messages are now on the homepage, published because each
-of them agreed. If any one of them changes their mind, the fix is ONE FIELD:
-set `consent: false` on that review in `lib/reviews.js` and deploy. Do not
-reach for a rollback for this — a rollback would also remove the other two,
-and from 1 January it would be actively wrong (see below). The privacy
-policy promises removal on request at support@bluneuron.com, so this is a
-commitment with a name on it rather than a content edit.
+`0d3b04c2-dce8-41c2-9d09-08e0c82a84e6` is two versions back and removes the
+reviews section and the masthead "Reviews" tab entirely. Same offer
+machinery, so it is also safe until the 31st.
+
+**THE RISK THIS DEPLOY CARRIES IS PEOPLE, NOT A PRICE, AND THERE ARE NOW
+TWO KINDS OF THEM.**
+
+Three real customers' WhatsApp messages are on the homepage, published
+because each of them agreed. If any one of them changes their mind, the fix
+is ONE FIELD: set `consent: false` on that review in `lib/reviews.js` and
+deploy. Do not reach for a rollback for this — a rollback would also remove
+the other seven, and from 1 January it would be actively wrong (see below).
+The privacy policy promises removal on request at support@bluneuron.com, so
+this is a commitment with a name on it rather than a content edit.
+
+Five named Google reviewers are quoted as well. Those posts are public and
+were not published by us, so there is no consent flag to withdraw — but a
+removal request still gets honoured the same way, by DELETING the entry
+from `lib/reviews.js` (and its two image files, and its strings from
+`scripts/test-reviews.mjs`, which holds an independent copy). The section
+renders whatever is left, so removing one is a one-entry edit; it is only
+when the list empties entirely that the whole frame disappears.
 
 **DO NOT ROLL BACK ON OR AFTER 1 JANUARY WITHOUT READING THIS.** The rule
-has survived the deploy and now applies to a different id. `0d3b04c2` is
-safe to roll back to only while the offer is running: it carries the same
-self-ending offer machinery this version does, so before the 31st it simply
-reverts the reviews. The DANGER is going back further — `fd2fcb3f` and
-everything before it has NO offer machinery and a flat ₹13,999 direct price,
-so rolling back to one of those after the 31st puts a price nobody intends
-to honour on the live site. After the 31st, the safe correction is a new
-deploy, not a rollback.
+has survived another deploy and the ids have all shifted by one. `cb45ff1f`
+and `0d3b04c2` are safe to roll back to only while the offer is running:
+both carry the same self-ending offer machinery this version does, so
+before the 31st they simply revert the reviews work. The DANGER is going
+back further — `fd2fcb3f` and everything before it has NO offer machinery
+and a flat ₹13,999 direct price, so rolling back to one of those after the
+31st puts a price nobody intends to honour on the live site. After the
+31st, the safe correction is a new deploy, not a rollback.
 
-`fd2fcb3f-7eb8-4e83-bdd9-f834376983f7` is two versions back and is the
+`fd2fcb3f-7eb8-4e83-bdd9-f834376983f7` is three versions back and is the
 pre-offer version: a flat ₹13,999 direct price, the old phone hero ("Other
 stores" instead of named links) and the `75'` typo on the throw graphic.
 Read the paragraph above before using it.
 
-`96f84e0b-339f-4040-ae8f-e01c077a474e` is three versions back and makes the
+`96f84e0b-339f-4040-ae8f-e01c077a474e` is four versions back and makes the
 serial OPTIONAL again on both forms.
 
-`3e57b126-6d25-4049-81bf-af84f94affbb` is four back and takes the
+`3e57b126-6d25-4049-81bf-af84f94affbb` is five back and takes the
 invoice rule and the fallback message with it.
-`b04019c6-1417-4680-b308-b5dc9d6ca312` is five back and is the older hero
+`b04019c6-1417-4680-b308-b5dc9d6ca312` is six back and is the older hero
 rollback — the card under the copy on a phone, no tick lines under the
 price. Nothing outstanding points at either.
 
@@ -440,28 +554,47 @@ the check could only ever be a person opening
 1 December 2026 and the listing is public. The version stays listed as
 history, not as a plan.
 
-**THIS DEPLOY WAS BUILT AND DEPLOYED FROM `reviews`, WHICH IS THE THIRD
-TIME RUNNING A FEATURE BRANCH HAS BEEN THE SOURCE OF PRODUCTION.** The live
-Worker came off `reviews`, because "approve live" authorises the deploy and
-moves nothing into either branch. `cloudflare` and `main` were therefore
-BEHIND production until a separate and explicit instruction fast-forwarded
-both. That is the intended sequence, not a slip: the deploy and the branch
-move are two decisions and they are authorised by two different phrases.
-Treat it as the normal shape of a release here rather than as something to
-tidy up.
+**THIS DEPLOY WAS BUILT AND DEPLOYED FROM `reviews-top`, WHICH IS THE
+FOURTH TIME RUNNING A FEATURE BRANCH HAS BEEN THE SOURCE OF PRODUCTION.**
+The live Worker came off `reviews-top`, because "approve live" authorises
+the deploy and moves nothing into either branch. `cloudflare` and `main`
+were therefore BEHIND production until a separate and explicit instruction
+fast-forwarded both. That is the intended sequence, not a slip: the deploy
+and the branch move are two decisions and they are authorised by two
+different phrases. Treat it as the normal shape of a release here rather
+than as something to tidy up.
 
-**WHERE ALL THREE STAND, 25 December 2026:** `reviews`, `cloudflare` and
-`main` are all on the SAME commit and all pushed to `origin`. Both moves
-were genuine fast-forwards — the reflog records `merge reviews:
+**IT WAS A PROMOTION OF AN ALREADY-VERIFIED PREVIEW, WITH NO REBUILD
+BETWEEN CHECKING AND SHIPPING.** `wrangler versions upload` put
+`337533e1` up at a preview URL, it was driven there, and `wrangler
+versions deploy 337533e1@100` then sent production traffic to those exact
+bytes. Prefer that over `wrangler deploy` whenever a preview has already
+been checked — a rebuild between verifying and shipping is a rebuild
+nobody looked at.
+
+**A PREVIEW VERSION THAT HAS BEEN HAMMERED WILL START RETURNING 500s, AND
+IT IS NOT YOUR BUILD.** Worth writing down, because it cost hours to chase.
+A `*.workers.dev` preview version degrades under sustained automated load
+and begins answering a few percent of requests with a bare `Internal
+Server Error`; re-uploading the SAME COMMIT produces a healthy version, and
+a control built from `main` degrades in exactly the same way once it has
+had the same traffic. Two uploads of one commit measured 5/60 and 0/60 in
+the same interleaved run. So: if a preview starts 500ing mid-verification,
+re-upload and carry on — and do not conclude anything about the code from
+it. Deployed production versions have not shown this.
+
+**WHERE ALL THREE STAND, 26 December 2026:** `reviews-top`, `cloudflare`
+and `main` are all on the SAME commit and all pushed to `origin`. Both
+moves were genuine fast-forwards — the reflog records `merge reviews-top:
 Fast-forward` on each, no merge commit and no force.
 
 NO HEAD SHA IS WRITTEN DOWN HERE, deliberately, because every edit to this
 file moves it and a recorded head is stale the moment it is recorded. The
-stable number is the DEPLOYED one: version `cb45ff1f` was built from
-`558b762`. Everything the branches carry beyond that commit touches **this
+stable number is the DEPLOYED one: version `337533e1` was built from
+`d3a56d2`. Everything the branches carry beyond that commit touches **this
 file and nothing else**, so the three of them hold the deployed application
 code exactly and differ from production only in documentation. Check it
-with `git log --oneline 558b762..main --name-only` rather than by trusting
+with `git log --oneline d3a56d2..main --name-only` rather than by trusting
 a SHA in prose.
 
 THE AGREEMENT IS A SNAPSHOT, NOT A GUARANTEE. Nothing enforces it — Workers
@@ -471,11 +604,11 @@ and `npx wrangler deployments list` ever disagree, believe the latter. It
 has now happened twice (see `f4adc2df` from `club-v1`, below), so treat it
 as normal rather than as a mistake to undo.
 
-`serial-required` was fast-forwarded into both `cloudflare` and `main`
-AFTER its deploy, on an explicit instruction — so all three branches carried
-that code and all three were pushed to `origin`. `invoice-any-length`
-and `hero-mobile-b` were handled the same way, on 13 December and 1
-December. The deploy itself is authorised separately, as "approve live",
+`reviews-top` was fast-forwarded into both `cloudflare` and `main` AFTER
+its deploy, on an explicit instruction — so all three branches carried that
+code and all three were pushed to `origin`. `reviews`, `serial-required`,
+`invoice-any-length` and `hero-mobile-b` were handled the same way, on 25
+December, 20 December, 13 December and 1 December. The deploy itself is authorised separately, as "approve live",
 and that phrase moves nothing into either branch.
 
 **Flipkart stays the first and primary button, deliberately.** The order is
@@ -528,7 +661,7 @@ on 27 November without that check and is still unconfirmed; the rollback
 target for it is `094f0de3`, above. The block comment on `AMAZON` says the
 same thing and says why.
 
-IT WAS PROMOTED, NOT REBUILT — `cb45ff1f` as well as the five before it.
+IT WAS PROMOTED, NOT REBUILT — `337533e1` as well as the six before it.
 `wrangler versions upload` put the version up as a preview, it was verified
 there, and `wrangler versions deploy <id>@100` then sent production traffic
 to those exact bytes. That is worth preferring over `wrangler deploy`
