@@ -9,19 +9,117 @@ on Vercel — several do, they describe how it used to be, and they are being
 corrected section by section rather than all at once.
 
 **`cloudflare` IS THE RELEASE BRANCH BY CONVENTION, NOT BY MECHANISM, AND
-IT IS NOT ALWAYS WHAT IS LIVE.** Two of the last several deploys were built
-from a feature branch instead, this one included. All three branches were
+IT IS NOT ALWAYS WHAT IS LIVE.** Three of the last several deploys were
+built from a feature branch instead, this one included. All three branches were
 brought level afterwards and currently match the live code — see the branch
 note further down for exactly how far that goes — but nothing enforces it.
 `npx wrangler deployments list` is the ONLY authority on what is actually
 out there; a branch name is a guess.
 
-**What is live right now: THE CHRISTMAS & NEW YEAR OFFER, AT ₹14,999 UNTIL
-31 DECEMBER 2026 — AND IT ENDS BY ITSELF.** Worker version
-`0d3b04c2-dce8-41c2-9d09-08e0c82a84e6`, deployed 22 December 2026 from the
-`buy-direct` branch (the version itself was created `2026-12-22T17:37Z`;
-`npx wrangler deployments list` is the authority on both). It carries
-everything `fd2fcb3f` did, plus three changes:
+**What is live right now: CUSTOMER REVIEWS ON THE HOMEPAGE, ON TOP OF THE
+CHRISTMAS & NEW YEAR OFFER.** Worker version
+`cb45ff1f-d516-4487-8f52-022dc4570c6f`, deployed 25 December 2026 from the
+`reviews` branch (`npx wrangler deployments list` is the authority). It
+carries everything `0d3b04c2` did — the offer below is unchanged and still
+ends by itself on 31 December — plus one feature:
+
+- **THREE REAL CUSTOMER MESSAGES, BETWEEN `#why-iriz` AND `#buy`, AND THE
+  WHOLE SECTION IS GATED ON CONSENT.** `lib/reviews.js` holds the messages
+  and every rule about them; `components/reviews/ReviewsSection` draws them.
+  Each review carries a REQUIRED `consent` boolean, `publishedReviews()` is
+  the only way a component may reach the list, and the section returns
+  `null` when that list is empty — no eyebrow, no heading, no frame, so
+  `#why-iriz` butts straight onto `#buy` exactly as it did before.
+
+  **THAT IS NOT DECORATION. THESE ARE PRIVATE MESSAGES FROM NAMED PEOPLE.**
+  Setting `consent: true` on a review is the act of publishing it. All three
+  are `true` today because all three customers agreed; a fourth must not be
+  added with `true` on the assumption that it will be fine. `verified` is a
+  SEPARATE claim — it means we matched the sender to an order — and must
+  never be set because a message merely sounds genuine.
+
+  **THE MASTHEAD "Reviews" TAB IS GATED ON THE SAME FACT**,
+  `hasPublishedReviews()`, so the two cannot disagree. It is the only ANCHOR
+  in `NAV_ITEMS` rather than a page, which is why it is `/#reviews` and not
+  `#reviews`: a bare fragment scrolls to nothing from `/specs`. An
+  unconditional tab would link to an id that is not on the page, and that
+  fails SILENTLY — pressing it does nothing at all. `REVIEWS_HREF` is
+  declared ABOVE `NAV_ITEMS` in `lib/routes.js` because `NAV_ITEMS` reads it
+  during module evaluation; moved below, it is in its temporal dead zone and
+  every page 500s on import.
+
+  **`?reviews=all` SHOWS WITHHELD REVIEWS ON A PREVIEW AND IS REFUSED ON
+  `bluneuron.com` AND `www.bluneuron.com`.** It is a HOSTNAME check read from
+  `window.location` after mount, and it has to be both of those things. It
+  cannot be a build flag, because deploys here are PROMOTIONS — the preview
+  bytes and the production bytes are the same bytes. It cannot be
+  `searchParams`, because that is a request-time API and would opt `/` back
+  into dynamic rendering. It is moot while all three have consent; it exists
+  for the next one that does not. What it does NOT do is keep withheld text
+  off a visitor's machine: the module is imported by a client component, so
+  every transcript is in the bundle, and the images are fetchable by URL
+  whether or not anything links to them.
+
+  **NO `Review` OR `AggregateRating` JSON-LD, AND NO STARS.** Deliberate.
+  An aggregate rating derived from three hand-picked messages is a claim
+  about every buyer made from evidence about three, and Google treats
+  self-serving testimonial markup as spam. The words are indexed through the
+  alt text, which carries the entire transcript.
+
+  **THE IMAGES ARE A `<picture>`, NOT `next/image`.**
+  `design-src/images/review-images.mjs` already strips every scrap of
+  metadata, caps at 900px and encodes WebP + JPEG at q80, so an optimiser
+  has nothing to add — and `next/image` on Cloudflare bills a unique
+  transformation per (source x width x format) against a 5,000/month free
+  allowance. Lazy, with intrinsic `width`/`height`: measured, the section
+  adds no CLS.
+
+  **THE FOOTER LINE DOES NOT CLAIM OUR REPLIES ARE HIDDEN**, because in two
+  of the three screenshots they are plainly visible. It reads "Only phone
+  numbers and customer names are hidden." A redaction notice that the image
+  above it contradicts is the one sentence on the page a sceptic can check
+  in a second.
+
+  Measured on the live domain after the deploy: the nav is ONE ROW with no
+  overlap at 1024/1152/1280/1440 — including the six-item case a Club member
+  sees — "Reviews" is one line in the hamburger at 320/360/375/390, and
+  pressing it from `/` and from `/specs`, on a phone and a laptop, lands the
+  section top at y=80 against a masthead bottom of 65. `scroll-mt-20` is the
+  bar's own 80px height; do not tune it in isolation.
+
+  **REDUCED MOTION NOW ACTUALLY GETS NO SMOOTH SCROLL, SITEWIDE.**
+  `components/SmoothScroll` already refused to mount Lenis under the
+  preference, which was half the job — `html { scroll-behavior: smooth }` is
+  CSS and applied anyway, so turning Lenis off is precisely what left the
+  NATIVE smooth scroll running for the people who asked for less motion.
+  `app/globals.css` now carries the matching
+  `@media (prefers-reduced-motion: reduce)` override.
+
+  `npm run test:reviews` is 130 checks — the consent gate from both ends,
+  the nav order and its TDZ ordering, the reduced-motion rule, the name,
+  date and alt lines, and the image files themselves (dimensions, EXIF, size).
+  `--rendered <base-url>` adds the served-HTML part.
+
+Verified against the live domain after the deploy, not only the preview:
+`npm run test:reviews -- --rendered https://www.bluneuron.com` passing **130
+checks** (including Part E, which confirms the tab is on `/`, `/specs`,
+`/support` and `/legal/privacy` while `#reviews` is on `/` alone, that all
+three messages and their transcripts are in the SERVER HTML, and that no
+`aggregateRating` or `Review` schema is emitted), `npm run test:amazon --
+--rendered` passing 69 assertions, `npm run test:offer -- --rendered`
+passing 99, `assert:footer-links` clean over all 19 routes, `206 Partial
+Content` still answered for both hero video files, and the nav and scroll
+behaviour driven in a real browser at 320/360/375/390 and
+1024/1152/1280/1440 — from `/` and from `/specs`, phone and laptop, with and
+without `prefers-reduced-motion`.
+
+`ui-audit` against this build is IDENTICAL to the run before it — same 21
+layout entries, no new tap-target or overflow findings, and no serious or
+critical axe violations — even though the homepage now carries a section
+that was not there before.
+
+**`0d3b04c2` IS STILL THE WHOLE OF THE COMMERCE BEHAVIOUR**, unchanged by
+the deploy above, and it carried three changes of its own:
 
 - **THE DIRECT PRICE IS A FUNCTION OF THE DATE, NOT A CONSTANT.**
   `DIRECT_OFFER` in `lib/site-config.js` holds three facts — `priceInr`
@@ -288,39 +386,48 @@ At source level: test:serial 40 (new), test:invoice 33, test:codegs 62,
 test:club-serial 47, test:amazon 32, check:production, validate:seo, and a
 clean build with every route still prerendered.
 
-**THE ROLLBACK TARGET IS THE PREVIOUS DEPLOY:**
+**THE ROLLBACK TARGET IS THE PREVIOUS DEPLOY — AND IT IS ONLY SAFE UNTIL
+31 DECEMBER 2026:**
 
 ```bash
-npx wrangler rollback fd2fcb3f-7eb8-4e83-bdd9-f834376983f7
+npx wrangler rollback 0d3b04c2-dce8-41c2-9d09-08e0c82a84e6
 ```
 
-That takes the whole Christmas & New Year offer away and puts the direct
-price back to a flat ₹13,999, along with the old phone hero ("Other stores"
-instead of named links) and the `75'` typo on the throw graphic. It changes
-nothing about the warranty forms: the required serial, the invoice rule, the
-care-number fallback, Amazon, the Ads tag and the 94099 number are all in
-`fd2fcb3f` already.
+That takes the reviews section and the masthead "Reviews" tab away and
+leaves everything else exactly as it is: the Christmas & New Year offer at
+₹14,999, the phone hero, the warranty forms, Amazon, the Ads tag. `0d3b04c2`
+is the version this one was built on top of, so nothing else moves.
 
-**THE RISK THIS DEPLOY CARRIES IS THE PRICE RISE.** The direct price went
-from ₹13,999 to ₹14,999 — the "offer" is a thousand rupees MORE than the
-site was charging on 21 December, not less, and from 1 January it goes to
-₹16,999 with no direct discount at all. Anyone who saw ₹13,999 and comes
-back expecting it will find the offer price higher. The signal is calls to
-the care number quoting ₹13,999, and the fix is a one-line change to
-`DIRECT_OFFER.priceInr` rather than a rollback.
+**THE RISK THIS DEPLOY CARRIES IS A PERSON, NOT A PRICE.** Three real
+customers' WhatsApp messages are now on the homepage, published because each
+of them agreed. If any one of them changes their mind, the fix is ONE FIELD:
+set `consent: false` on that review in `lib/reviews.js` and deploy. Do not
+reach for a rollback for this — a rollback would also remove the other two,
+and from 1 January it would be actively wrong (see below). The privacy
+policy promises removal on request at support@bluneuron.com, so this is a
+commitment with a name on it rather than a content edit.
 
-**DO NOT ROLL BACK ON OR AFTER 1 JANUARY WITHOUT READING THIS.** `fd2fcb3f`
-has no offer machinery in it, so rolling back after the offer has ended
-would put ₹13,999 on the site as the live direct price — reintroducing a
-price nobody intends to honour. After the 31st, the safe correction is a
-new deploy, not a rollback.
+**DO NOT ROLL BACK ON OR AFTER 1 JANUARY WITHOUT READING THIS.** The rule
+has survived the deploy and now applies to a different id. `0d3b04c2` is
+safe to roll back to only while the offer is running: it carries the same
+self-ending offer machinery this version does, so before the 31st it simply
+reverts the reviews. The DANGER is going back further — `fd2fcb3f` and
+everything before it has NO offer machinery and a flat ₹13,999 direct price,
+so rolling back to one of those after the 31st puts a price nobody intends
+to honour on the live site. After the 31st, the safe correction is a new
+deploy, not a rollback.
 
-`96f84e0b-339f-4040-ae8f-e01c077a474e` is two versions back and makes the
+`fd2fcb3f-7eb8-4e83-bdd9-f834376983f7` is two versions back and is the
+pre-offer version: a flat ₹13,999 direct price, the old phone hero ("Other
+stores" instead of named links) and the `75'` typo on the throw graphic.
+Read the paragraph above before using it.
+
+`96f84e0b-339f-4040-ae8f-e01c077a474e` is three versions back and makes the
 serial OPTIONAL again on both forms.
 
-`3e57b126-6d25-4049-81bf-af84f94affbb` is three back and takes the
+`3e57b126-6d25-4049-81bf-af84f94affbb` is four back and takes the
 invoice rule and the fallback message with it.
-`b04019c6-1417-4680-b308-b5dc9d6ca312` is four back and is the older hero
+`b04019c6-1417-4680-b308-b5dc9d6ca312` is five back and is the older hero
 rollback — the card under the copy on a phone, no tick lines under the
 price. Nothing outstanding points at either.
 
@@ -333,27 +440,28 @@ the check could only ever be a person opening
 1 December 2026 and the listing is public. The version stays listed as
 history, not as a plan.
 
-**THIS DEPLOY WAS BUILT AND DEPLOYED FROM `buy-direct`. ALL THREE BRANCHES
-NOW CARRY IT — BUT THEY DID NOT AT THE TIME.** The live Worker came off
-`buy-direct`, because "approve live" authorises the deploy and moves
-nothing into either branch. `cloudflare` and `main` were therefore BEHIND
-production for about an hour, still holding `fd2fcb3f`, until a separate
-and explicit "ship to main" fast-forwarded both. That is the intended
-sequence, not a slip: the deploy and the branch move are two decisions and
-they are authorised by two different phrases.
+**THIS DEPLOY WAS BUILT AND DEPLOYED FROM `reviews`, WHICH IS THE THIRD
+TIME RUNNING A FEATURE BRANCH HAS BEEN THE SOURCE OF PRODUCTION.** The live
+Worker came off `reviews`, because "approve live" authorises the deploy and
+moves nothing into either branch. `cloudflare` and `main` were therefore
+BEHIND production until a separate and explicit instruction fast-forwarded
+both. That is the intended sequence, not a slip: the deploy and the branch
+move are two decisions and they are authorised by two different phrases.
+Treat it as the normal shape of a release here rather than as something to
+tidy up.
 
-**WHERE ALL THREE STAND, 22 December 2026:** `buy-direct`, `cloudflare`
-and `main` are all on the SAME commit and all pushed to `origin`. Both
-moves were genuine fast-forwards — the reflog records `merge buy-direct:
+**WHERE ALL THREE STAND, 25 December 2026:** `reviews`, `cloudflare` and
+`main` are all on the SAME commit and all pushed to `origin`. Both moves
+were genuine fast-forwards — the reflog records `merge reviews:
 Fast-forward` on each, no merge commit and no force.
 
 NO HEAD SHA IS WRITTEN DOWN HERE, deliberately, because every edit to this
 file moves it and a recorded head is stale the moment it is recorded. The
-stable number is the DEPLOYED one: version `0d3b04c2` was built from
-`4f90dd9`. Everything the branches carry beyond that commit touches **this
+stable number is the DEPLOYED one: version `cb45ff1f` was built from
+`558b762`. Everything the branches carry beyond that commit touches **this
 file and nothing else**, so the three of them hold the deployed application
 code exactly and differ from production only in documentation. Check it
-with `git log --oneline 4f90dd9..main --name-only` rather than by trusting
+with `git log --oneline 558b762..main --name-only` rather than by trusting
 a SHA in prose.
 
 THE AGREEMENT IS A SNAPSHOT, NOT A GUARANTEE. Nothing enforces it — Workers
@@ -420,7 +528,7 @@ on 27 November without that check and is still unconfirmed; the rollback
 target for it is `094f0de3`, above. The block comment on `AMAZON` says the
 same thing and says why.
 
-IT WAS PROMOTED, NOT REBUILT — `fd2fcb3f` as well as the four before it.
+IT WAS PROMOTED, NOT REBUILT — `cb45ff1f` as well as the five before it.
 `wrangler versions upload` put the version up as a preview, it was verified
 there, and `wrangler versions deploy <id>@100` then sent production traffic
 to those exact bytes. That is worth preferring over `wrangler deploy`
@@ -866,13 +974,17 @@ exception: it read `searchParams` for the `?hero=` override, and a
 request-time API opts the whole route into dynamic rendering. That prop is
 gone with the hero rework, and the build confirms it — `┌ ○ /` in the route
 table, `○` being Static. Every route in the app is prerendered at build time
-as of `b04019c6`, and still is under `fd2fcb3f` — the phone layout is CSS
-and `order`, and the invoice, fallback and required-serial changes are
-validation and client state inside components and routes that were already
-client or already dynamic; none of them adds a request-time API to a page. Nothing needs configuring either
-way, but it changes what
-a stale page would mean: an SSR `/` could not serve a stale copy, and a
-prerendered one can.
+as of `b04019c6`, and still is under `cb45ff1f`.
+
+**THE REVIEWS SECTION IS THE CLOSEST ANYTHING HAS COME TO BREAKING THAT**,
+and it is why `?reviews=all` is read from `window.location` in an effect
+rather than from `searchParams`. A query string is exactly the thing that
+tempts you back into a request-time API, and one `searchParams` read on `/`
+would have undone the whole of this section for a preview-only convenience.
+The build is the check: `┌ ○ /` in the route table, every time.
+
+Nothing needs configuring either way, but it changes what a stale page would
+mean: an SSR `/` could not serve a stale copy, and a prerendered one can.
 
 ## Wrangler needs Node 22
 
