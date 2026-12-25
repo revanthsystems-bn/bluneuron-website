@@ -3,6 +3,7 @@ import { preload } from 'react-dom';
 import HeroBuyButton from '@/components/hero/HeroBuyButton';
 import HeroAlsoOn from '@/components/hero/HeroAlsoOn';
 import NeuronNetwork from '@/components/hero/NeuronNetwork';
+import GoogleRatingBadge from '@/components/GoogleRatingBadge';
 import { HERO, HERO_CHIPS, HERO_STATS } from '@/lib/iriz';
 // The hero photograph's own config — the file `npm run hero:image` rewrites.
 // See the WHERE TO CHANGE THE HERO IMAGE banner at the top of it.
@@ -324,6 +325,40 @@ export default function Hero() {
               </div>
             ))}
           </dl>
+
+          {/* THE GOOGLE RATING, AND IT IS ONE ELEMENT IN TWO PLACES.
+              ==========================================================
+              On a laptop this is the last block in the text column, so it
+              draws directly under the stats — which is where it belongs:
+              the stats are our claims about the product, and this is
+              somebody else's.
+
+              BELOW 1024px `order-8` moves it to the END of the phone
+              column, under the "Also on …" / "See specs" row. That works
+              because `.hero-in-text` is `display: contents` at that width,
+              so this <a> is a grid item of `.hero-grid` like its five
+              siblings and `order` applies to it. Same element, same
+              markup, two positions, no duplicate DOM.
+
+              IT IS DELIBERATELY THE LAST THING IN THE PHONE COLUMN, AND
+              THAT IS A FOLD DECISION. The buy button is `order-6` and the
+              links row `order-7`, so nothing this element does can push
+              either of them down — at 360x640 the links row clears the
+              fold by 21px and there is no budget to spend. The badge
+              itself is allowed to fall below the fold and does at the two
+              short sizes; see the table in CLAUDE.md. Anything that moves
+              it ABOVE the buy button has to be re-measured at 360x640 and
+              375x667 before it ships.
+
+              `.hero-rating` carries nothing but the entrance animation —
+              see the `max-width: 1023px` block in app/globals.css, where
+              the five promoted siblings take theirs individually because
+              `display: contents` leaves their parent with no box to
+              animate. */}
+          <GoogleRatingBadge
+            placement="hero"
+            className="hero-rating order-8 mt-4 justify-self-start lg:order-none lg:mt-7"
+          />
         </div>
 
         {/* THE STAGE. It exists for exactly two reasons and holds no styling

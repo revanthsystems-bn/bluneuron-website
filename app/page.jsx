@@ -107,6 +107,26 @@ export default function Home() {
       <main>
         <Hero />
         <StickyBuyBar />
+        {/* DIRECTLY UNDER THE HERO, AND IT USED TO BE NINE SECTIONS LOWER.
+            The only section on this page where somebody other than us
+            describes the product, so it is the first thing after the
+            product itself — the argument runs "here it is, here are eight
+            people who are not us saying it is good", and only then our own
+            case for it in everything below.
+
+            It was last before `#buy` until this change, on the theory that
+            another voice is worth most immediately before the ask. The
+            theory was fine and the placement was not: most of this site's
+            traffic is a phone arriving from an ad, and nine screens down is
+            a section most visitors never saw.
+
+            It still renders NOTHING — no heading, no frame — if nothing is
+            publishable, so Hero would butt straight onto Highlights. That
+            branch is unreachable while the five Google reviews are in
+            lib/reviews.js; it is kept for the three WhatsApp messages,
+            whose consent can be withdrawn.
+            See components/reviews/ReviewsSection. */}
+        <ReviewsSection />
         {/* Every one of the four trust tiles is a commerce promise — a 30-day
             return, 24h dispatch, encrypted checkout, and the concierge that
             supports them. Three of the four describe a purchase flow that is
@@ -133,13 +153,6 @@ export default function Home() {
             deciding — and for a crawler, which cannot read the photography
             the rest of the page argues with. See components/WhyIriz. */}
         <WhyIriz />
-        {/* The only section on this page where somebody other than us
-            describes the product, and it is directly above the ask for
-            exactly that reason. It renders NOTHING — no heading, no frame —
-            until a review has `consent: true` in lib/reviews.js, so until
-            then WhyIriz still butts straight onto #buy and this line is the
-            only trace of it. See components/reviews/ReviewsSection. */}
-        <ReviewsSection />
         {/* The closing section is EITHER the marketplace buy card or the
             launch-list signup — never both, and never neither. They share the
             `#buy` id (BUY_ANCHOR in lib/routes.js), which is what the masthead

@@ -106,7 +106,27 @@ for (const [width, height] of SIZES) {
         if (r.right > vw + 1 || r.left < -1) {
           const cs = getComputedStyle(el);
           if (cs.position === 'fixed') continue;        // sticky bars, by design
-          if (el.closest('[class*="overflow-x-auto"]')) continue; // scrolls inside itself
+          /*
+           * SCROLLS INSIDE ITSELF — asked of the COMPUTED STYLE, not of the
+           * class attribute.
+           *
+           * This used to be `el.closest('[class*="overflow-x-auto"]')`,
+           * which only recognised a carousel built out of that one Tailwind
+           * utility. A track whose `overflow-x` comes from a component class
+           * in app/globals.css — which is how `.reviews-track` does it — was
+           * not matched, so every card in it was reported as overflowing the
+           * viewport. They cannot: an element inside a scroll container is
+           * clipped by it and contributes nothing to the page's scroll
+           * width, which is the only thing this check is trying to find.
+           *
+           * Walking the computed style catches both spellings and cannot go
+           * stale the next time a utility is renamed.
+           */
+          let scroller = false;
+          for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+            if (getComputedStyle(p).overflowX !== 'visible') { scroller = true; break; }
+          }
+          if (scroller) continue;
           issues.push(`overflows viewport: ${nameOf(el)} (${Math.round(r.left)}..${Math.round(r.right)})`);
           break;                                        // one report per page is enough
         }
@@ -127,6 +147,17 @@ for (const [width, height] of SIZES) {
       for (const grid of main.querySelectorAll('ul,ol,div')) {
         const kids = [...grid.children].filter((k) => k.getBoundingClientRect().height > 40);
         if (kids.length < 2) continue;
+        /*
+         * A MULTI-COLUMN CONTAINER IS EXEMPT, because "cards in one row with
+         * different heights" is the definition of a masonry wall rather than
+         * a defect in one. The review wall at >=1024px is `columns: 3`, and
+         * its three columns are 755/196/179 tall by design — flagging that
+         * is the check misreading an intentional layout as a broken grid.
+         * Every real finding this rule has ever produced was a CSS GRID
+         * whose cards failed to stretch, and `column-count` is `auto` on
+         * every one of those.
+         */
+        if (getComputedStyle(grid).columnCount !== 'auto') continue;
         const rows = new Map();
         for (const k of kids) {
           const r = k.getBoundingClientRect();

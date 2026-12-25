@@ -2805,6 +2805,7 @@ html.js-anim [data-reveal][data-reveal-in] .tick-path {
     .hero-headline,
     .hero-buy-row,
     .hero-stats,
+    .hero-rating,
     .hero-grid > a {
       animation: hero-rise 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
@@ -2948,6 +2949,7 @@ html.js-anim [data-reveal][data-reveal-in] .tick-path {
     .hero-headline,
     .hero-buy-row,
     .hero-stats,
+    .hero-rating,
     .hero-grid > a {
       animation: none;
       transform: none;
@@ -3011,6 +3013,321 @@ html.js-anim [data-reveal][data-reveal-in] .tick-path {
          happened to freeze. */
       animation: none;
       transform: none;
+    }
+  }
+}
+
+
+/* ===================================================================== *
+ * THE REVIEW WALL  —  components/reviews/ReviewsSection
+ * =====================================================================
+ * THREE LAYOUTS OUT OF ONE DOM, and the switch between the first two is
+ * a single `data-pinned` attribute that React adds after mount.
+ *
+ *   1. the DEFAULT, below — a snapping horizontal swipe row with dots.
+ *      This is what the server renders, what a visitor with a dead
+ *      bundle gets, and what anyone who asked for less motion gets. It
+ *      is the base state rather than a fallback branch precisely so
+ *      that none of those three is an afterthought.
+ *
+ *   2. `[data-pinned]` — the phone's pinned scroll. The stage sticks
+ *      under the masthead and the component translates the strip from
+ *      the page's scroll position. Everything here is geometry; the
+ *      driver is in the component.
+ *
+ *   3. >= 1024px — a three-column CSS masonry. No pinning, no sticky,
+ *      no scroll hijacked. `data-pinned` is never set at this width
+ *      (the component's media query refuses it), and the pinned rules
+ *      are ALSO wrapped in `max-width: 1023px` so a resize across the
+ *      boundary cannot leave a frame of sticky phone layout behind.
+ *
+ * ---------------------------------------------------------------------
+ * THE TRACK AND THE STRIP ARE TWO ELEMENTS, AND MUST STAY TWO
+ * ---------------------------------------------------------------------
+ * `.reviews-track` is the viewport and owns the clip. `.reviews-strip`
+ * is the row of cards and owns the transform. Merging them looks
+ * obviously correct and silently renders NOTHING: an element's overflow
+ * clip belongs to that element, so it is moved by that element's own
+ * transform — translate a 390px-wide clipped box by -943px and its clip
+ * rectangle lands at -943..-553, cutting away exactly the cards the
+ * translation has just brought into view.
+ *
+ * The symptom is a layout that measures perfectly and paints black,
+ * because `getBoundingClientRect()` knows nothing about an ancestor's
+ * clip. Keep the clip on the untransformed parent.
+ * ===================================================================== */
+@layer components {
+  /* ---- 1. THE DEFAULT: A SNAPPING SWIPE ROW ------------------------ */
+  /* The track is the SCROLLER here. `width: 100%` so it can never be
+     wider than its parent and the cards overflow INSIDE it — no
+     page-level horizontal scroll at any width, which is the failure the
+     usual negative-margin version of this pattern ships with. */
+  .reviews-track {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 11vw;
+    overscroll-behavior-x: contain;
+    /* Hidden without touching scrollability — the gesture, the keyboard
+       and the snapping all still work. Same as `.hl-track`. */
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .reviews-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .reviews-strip {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    /* `max-content` is what makes `strip.offsetWidth` the true width of
+       the row, which is what the component measures the travel from. */
+    width: max-content;
+    /* 11vw of side padding against 78vw cards — 11 + 78 + 11 = 100 — so
+       the first and last card can reach the centre of the screen. */
+    padding-inline: 11vw;
+    padding-bottom: 0.5rem;
+  }
+
+  .reviews-cell {
+    /*
+     * `relative` IS LOAD-BEARING AND HAS NOTHING TO DO WITH POSITIONING
+     * ANYTHING. It is what stops the whole page scrolling sideways.
+     *
+     * Each card contains absolutely positioned descendants — the `sr-only`
+     * "(opens in a new tab)" spans, and the filled half of every star row.
+     * An absolutely positioned box is clipped only by ancestors BETWEEN it
+     * and its containing block, and without this declaration the nearest
+     * positioned ancestor is the <section>, which is `relative` and sits
+     * ABOVE the track. So those spans resolved against the section, the
+     * track's `overflow-x` never applied to them, and a span sitting at the
+     * static position of the eighth card — about 1,760px out — dragged the
+     * DOCUMENT's scroll width out with it.
+     *
+     * The symptom was a horizontal scrollbar on the whole page at every
+     * phone width, in the SERVER-RENDERED state only: once the pinned
+     * layout attaches, the strip's `transform` makes IT a containing block
+     * and the spans are captured anyway. So it was invisible in every
+     * interactive check and present for exactly the two audiences that get
+     * the un-pinned layout — no JavaScript, and reduced motion. Part D of
+     * test:offer measures before hydration, which is why it caught it.
+     *
+     * Making the cell the containing block puts them back inside the
+     * track's clip in both states.
+     */
+    position: relative;
+    width: 78vw;
+    flex-shrink: 0;
+    scroll-snap-align: center;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reviews-track {
+      scroll-behavior: auto;
+    }
+  }
+
+  /* ---- 2. THE PINNED PHONE LAYOUT ---------------------------------- */
+  @media (max-width: 1023px) {
+    /* `top: 64px` IS THE MASTHEAD'S SCROLLED HEIGHT, and it is the same
+       number the component uses to compute progress (MASTHEAD_PX). The
+       bar is `h-20` at the very top of the page and `h-16` once scrolled
+       past 24px; this section can only ever be pinned in the scrolled
+       state, so 64 is the one that applies. If the masthead's height
+       changes, BOTH numbers change. */
+    .reviews-runway[data-pinned] .reviews-stage {
+      position: sticky;
+      top: 64px;
+      display: flex;
+      flex-direction: column;
+      /* `svh`, not `vh`: on a phone `vh` is the LARGEST viewport, so with
+         the URL bar showing, a `100vh` stage is taller than the screen
+         and the bottom of every card — and the counter under them — is
+         cut off until the bar happens to collapse. */
+      height: calc(100svh - 64px);
+      overflow: hidden;
+    }
+
+    /* THE VIEWPORT. Not a scroller any more: the component translates the
+       strip from the page's scroll position, and a second, native scroll
+       offset on the same axis would be a second source of truth for where
+       the cards are. The two would fight every frame. */
+    .reviews-runway[data-pinned] .reviews-track {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+      scroll-snap-type: none;
+      /* THE ONE DECLARATION THE SWIPE HANDLER DEPENDS ON. `pan-y` leaves
+         vertical panning to the browser — so ordinary scrolling keeps its
+         native feel and its momentum, and never goes through JavaScript —
+         while leaving horizontal gestures uncancelled, and therefore
+         cancelable by the touchmove handler that turns them into page
+         scroll. Remove it and a horizontal swipe is committed to a native
+         pan before touchmove fires. */
+      touch-action: pan-y;
+    }
+
+    .reviews-runway[data-pinned] .reviews-strip {
+      height: 100%;
+      /* Centres a card SHORTER than the stage — a one-line Google review
+         should sit in the middle of the screen, not hang from the top. */
+      align-items: center;
+      /*
+       * HALF THE LEFTOVER WIDTH, AND THAT EXACT VALUE IS WHAT MAKES THE
+       * CARDS LINE UP WITH THE COUNTER.
+       *
+       * The component maps scroll progress linearly onto
+       * `strip.offsetWidth - track.clientWidth`, so the distance travelled
+       * between one counter step and the next is
+       *
+       *     (2*pad + n*card + (n-1)*gap - viewport) / (n - 1)
+       *
+       * and a card is centred at every step only when that equals the card
+       * PITCH (card + gap). Solve it and `pad = (viewport - card) / 2`
+       * falls out, independent of n — which is this declaration. With any
+       * other padding the cards drift against the counter, a little more
+       * with each one, and by the eighth the number and the card on screen
+       * disagree.
+       *
+       * `min(78vw, 360px)` has to stay in step with the cell's own
+       * `width: 78vw; max-width: 360px` below. They are the same measurement
+       * written twice because CSS cannot ask an element how wide it ended up.
+       */
+      padding-inline: calc((100vw - min(78vw, 360px)) / 2);
+      padding-bottom: 0;
+      will-change: transform;
+    }
+
+    .reviews-runway[data-pinned] .reviews-cell {
+      /* A definite height, which is what lets the screenshot inside
+         resolve its own `height: 100%` and fit the viewport. */
+      height: 100%;
+      max-width: 360px;
+      display: flex;
+      align-items: center;
+    }
+
+    .reviews-runway[data-pinned] .reviews-card {
+      width: 100%;
+      max-height: 100%;
+    }
+
+    /* A SCREENSHOT CARD IS THE SIZE OF ITS SCREENSHOT, CAPPED AT THE
+       VIEWPORT — it does NOT fill the height.
+
+       It did at first, and that was wrong for a reason worth recording:
+       the three captures are 862x1385, 770x1072 and 720x545, and the
+       last of those is LANDSCAPE. Stretched to a 674px-tall card at
+       304px wide it drew a 230px image floating in 440px of empty card,
+       which reads as a loading failure rather than as a design. So the
+       card takes its natural height, `max-height: 100%` stops the tall
+       ones overflowing the screen, and `align-items: center` on the
+       strip puts a short one in the middle of the stage.
+
+       `flex: 0 1 auto` on the button so it SHRINKS when the cap bites
+       (the 320px case, where the tallest capture plus its caption is
+       about 30px over) but never grows past its image. */
+    .reviews-runway[data-pinned] .reviews-shot-btn {
+      flex: 0 1 auto;
+      min-height: 0;
+    }
+
+    /* `width`/`height: auto` with both maxima set: the browser keeps the
+       intrinsic aspect ratio and fits the image inside whichever bound
+       binds first. `object-fit` is then belt and braces for the moment
+       the flex squeeze makes the box a different shape than the image. */
+    .reviews-runway[data-pinned] .reviews-shot {
+      width: auto;
+      height: auto;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    /* THE LONG ONE SCROLLS INSIDE ITS OWN CARD. Vidyaraman's post runs to
+       about seventeen lines at 320px, which does not fit a 568px screen
+       once the masthead, the footer row and the counter are taken out.
+       The alternative — a line-clamp — would cut a sentence off under a
+       footer line promising the words are shown exactly as posted, which
+       is the one thing this section must not do.
+
+       `overscroll-behavior` is deliberately left at `auto` so that
+       reaching the end of the text CHAINS to the page and carries on
+       advancing the cards, rather than trapping the gesture in a box. */
+    .reviews-runway[data-pinned] .reviews-google-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-width: thin;
+
+      /*
+       * AND IT HAS TO SAY SO. A box that scrolls with no visible sign is
+       * exactly the "cut off silently" this card is forbidden to do, and a
+       * phone draws no scrollbar until you are already dragging — so the
+       * only honest state is one the reader can see before they touch it.
+       *
+       * THE SHADOW IS PURE CSS AND SELF-HIDING, which is why it is four
+       * gradients rather than a class the component toggles. Two WHITE
+       * COVERS are attached `local`, so they scroll away with the text;
+       * two grey SHADOWS are attached to the element, so they stay put.
+       * When the content fits, the cover sits exactly on its shadow and
+       * nothing shows. When it does not, the cover slides off and the
+       * shadow appears — at the bottom until you reach the end, at the
+       * top once you have left it. No measuring, no state, and it cannot
+       * disagree with whether the box actually scrolls.
+       *
+       * Order is paint order: the covers must be listed FIRST so they are
+       * drawn over the shadows.
+       */
+      background:
+        linear-gradient(#fff 30%, rgba(255, 255, 255, 0)) center top / 100% 28px no-repeat local,
+        linear-gradient(rgba(255, 255, 255, 0), #fff 70%) center bottom / 100% 28px no-repeat local,
+        radial-gradient(farthest-side at 50% 0, rgba(32, 33, 36, 0.2), rgba(32, 33, 36, 0))
+          center top / 100% 14px no-repeat,
+        radial-gradient(farthest-side at 50% 100%, rgba(32, 33, 36, 0.2), rgba(32, 33, 36, 0))
+          center bottom / 100% 14px no-repeat;
+      background-color: #fff;
+    }
+  }
+
+  /* ---- 3. THE LAPTOP MASONRY --------------------------------------- */
+  @media (min-width: 1024px) {
+    /* The runway is full-bleed so the pinned stage can use the whole
+       width; at this size there is no stage to speak of, so the content
+       goes back inside the site's container and gutters. */
+    .reviews-stage {
+      margin-inline: auto;
+      width: 100%;
+      max-width: 1440px;
+    }
+
+    .reviews-track {
+      overflow: visible;
+      scroll-snap-type: none;
+    }
+
+    /* CSS multi-column IS the masonry. No library, no JavaScript, no
+       measured absolute positioning — and `break-inside: avoid` on the
+       cells is the only thing keeping a card from being split across a
+       column boundary. Column-major order (1-2-3 down the first column,
+       then the next) is how every masonry wall reads; the sequence in
+       lib/reviews.js is a reading order, not a grid position. */
+    .reviews-strip {
+      display: block;
+      columns: 3;
+      column-gap: 1.5rem;
+      width: auto;
+      padding-inline: 4rem;
+      padding-bottom: 0;
+    }
+
+    .reviews-cell {
+      width: auto;
+      break-inside: avoid;
+      margin-bottom: 1.5rem;
     }
   }
 }
